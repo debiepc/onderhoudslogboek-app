@@ -20,6 +20,7 @@ export default function ItemsScreen() {
   const [items, setItems] = useState<Item[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('Alles');
   const [selectedLocation, setSelectedLocation] = useState<string>('Alles');
+  const [searchQuery, setSearchQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const router = useRouter();
   
@@ -110,19 +111,52 @@ export default function ItemsScreen() {
     }
   };
 
+  const handleDuplicateItem = async (item: Item) => {
+    await createItem({
+      name: `${item.name} (kopie)`,
+      category: item.category,
+      location: item.location ?? null,
+      notes: item.notes ?? null,
+    });
+    await loadItems();
+  };
+
   const filteredItems = items.filter((item) => {
-    const matchesCategory =
-      selectedCategory === 'Alles' || item.category === selectedCategory;
-    const matchesLocation =
-      selectedLocation === 'Alles' || item.location?.trim() === selectedLocation;
-    return matchesCategory && matchesLocation;
-  });
+      const matchesCategory =
+        selectedCategory === 'Alles' || item.category === selectedCategory;
+      const itemLoc = typeof item?.location === 'string' ? item.location.trim() : '';
+      const matchesLocation =
+        selectedLocation === 'Alles' || itemLoc === selectedLocation;
+
+      const q = searchQuery.trim().toLowerCase();
+      const matchesSearch =
+        q.length === 0 ||
+        item.name.toLowerCase().includes(q) ||
+        itemLoc.toLowerCase().includes(q) ||
+        (typeof item?.notes === 'string' && item.notes.toLowerCase().includes(q));
+
+      return matchesCategory && matchesLocation && matchesSearch;
+    });
 
   return (
     <View style={styles.container}>
       {/* Bovenste balk met filters en toevoegknop */}
       <View style={styles.topBar}>
         {/* Categorie-filter */}
+        <View style={styles.searchBox}>
+       <Ionicons name="search-outline" size={18} color="#64748b" />
+       <TextInput
+         style={styles.searchInput}
+         placeholder="Zoek op naam, locatie of notities..."
+         value={searchQuery}
+         onChangeText={setSearchQuery}
+       />
+       {searchQuery.length > 0 && (
+         <TouchableOpacity onPress={() => setSearchQuery('')}>
+           <Ionicons name="close-circle" size={18} color="#94a3b8" />
+         </TouchableOpacity>
+       )}
+     </View>
         <View style={styles.filterSection}>
           <Text style={styles.filterLabel}>Categorie</Text>
           <View style={styles.filterRow}>
@@ -279,6 +313,14 @@ export default function ItemsScreen() {
            onPress={() => router.push(`/item/${item.id}`)}
          >
            <View style={styles.cardHeader}>
+            <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+               <TouchableOpacity onPress={() => handleDuplicateItem(item)}>
+                 <Ionicons name="copy-outline" size={19} color="#64748b" />
+               </TouchableOpacity>
+               <TouchableOpacity onPress={() => handleDeleteItem(item)}>
+                 <Ionicons name="trash-outline" size={20} color="#ef4444" />
+               </TouchableOpacity>
+             </View>
              <View style={styles.badge}>
                <Text style={styles.badgeText}>{item.category}</Text>
              </View>
@@ -522,4 +564,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: 6,
   },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 8,
+  },
+    searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: '#0f172a',
+    },
 });
