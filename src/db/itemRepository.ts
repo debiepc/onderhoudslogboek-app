@@ -44,3 +44,36 @@ export async function deleteItem(id: number): Promise<void> {
   const db = await getDatabase();
   await db.runAsync('DELETE FROM items WHERE id = ?', [id]);
 }
+
+export async function getItemById(id: number): Promise<Item | null> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{
+    id: number;
+    name: string;
+    category: string;
+    location: string | null;
+    notes: string | null;
+    created_at: string;
+  }>('SELECT * FROM items WHERE id = ?', [id]);
+
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    category: row.category,
+    location: row.location,
+    notes: row.notes,
+    createdAt: row.created_at,
+  };
+}
+
+export async function updateItem(
+  id: number,
+  updates: Omit<Item, 'id' | 'createdAt'>
+): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    'UPDATE items SET name = ?, category = ?, location = ?, notes = ? WHERE id = ?',
+    [updates.name, updates.category, updates.location ?? null, updates.notes ?? null, id]
+  );
+}

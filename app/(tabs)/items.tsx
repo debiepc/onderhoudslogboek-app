@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect,useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { createItem, deleteItem, getAllItems } from '../../src/db/itemRepository';
 import { Item } from '../../src/types/models';
@@ -21,7 +21,8 @@ export default function ItemsScreen() {
   const [selectedCategory, setSelectedCategory] = useState<string>('Alles');
   const [selectedLocation, setSelectedLocation] = useState<string>('Alles');
   const [formOpen, setFormOpen] = useState(false);
-
+  const router = useRouter();
+  
   // Formuliervelden
   const [name, setName] = useState('');
   const [category, setCategory] = useState<string>('Woning');
@@ -272,28 +273,32 @@ export default function ItemsScreen() {
           keyExtractor={(item) => item.id.toString()}
           contentContainerStyle={styles.listContent}
           renderItem={({ item }) => (
-            <View style={styles.card}>
-              <View style={styles.cardHeader}>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{item.category}</Text>
-                </View>
-                <TouchableOpacity onPress={() => handleDeleteItem(item)}>
-                  <Ionicons name="trash-outline" size={20} color="#ef4444" />
-                </TouchableOpacity>
-              </View>
+         <TouchableOpacity
+           style={styles.card}
+           activeOpacity={0.7}
+           onPress={() => router.push(`/item/${item.id}`)}
+         >
+           <View style={styles.cardHeader}>
+             <View style={styles.badge}>
+               <Text style={styles.badgeText}>{item.category}</Text>
+             </View>
+             <TouchableOpacity onPress={() => handleDeleteItem(item)}>
+               <Ionicons name="trash-outline" size={20} color="#ef4444" />
+             </TouchableOpacity>
+           </View>
 
-              <Text style={styles.itemName}>{item.name}</Text>
+           <Text style={styles.itemName}>{item.name}</Text>
 
-              {item.location ? (
-                <View style={styles.metaRow}>
-                  <Ionicons name="location-outline" size={14} color="#64748b" />
-                  <Text style={styles.metaText}>{item.location}</Text>
-                </View>
-              ) : null}
+           {item.location ? (
+             <View style={styles.metaRow}>
+               <Ionicons name="location-outline" size={14} color="#64748b" />
+               <Text style={styles.metaText}>{item.location}</Text>
+             </View>
+           ) : null}
 
-              {item.notes ? <Text style={styles.notesText}>{item.notes}</Text> : null}
-            </View>
-          )}
+           {item.notes ? <Text style={styles.notesText}>{item.notes}</Text> : null}
+         </TouchableOpacity>
+       )}
         />
       )}
     </View>

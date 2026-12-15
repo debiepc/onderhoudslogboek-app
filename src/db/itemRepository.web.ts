@@ -36,3 +36,18 @@ export async function deleteItem(id: number): Promise<void> {
   const items = readStorage().filter((i) => i.id !== id);
   writeStorage(items);
 }
+
+export async function getItemById(id: number): Promise<Item | null> {
+  const items = readStorage();
+  return items.find((item) => item.id === id) ?? null;
+}
+
+export async function updateItem(
+  id: number,
+  updates: Omit<Item, 'id' | 'createdAt'>
+): Promise<void> {
+  const items = readStorage().map((item) =>
+    item.id === id ? { ...item, ...updates } : item
+  );
+  writeStorage(items);
+}
