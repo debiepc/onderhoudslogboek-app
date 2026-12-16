@@ -9,7 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   createStockItem,
@@ -25,6 +25,7 @@ export default function StockScreen() {
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const router = useRouter();
 
   // Nieuw voorraadartikel velden
   const [name, setName] = useState('');
@@ -216,7 +217,11 @@ export default function StockScreen() {
           const isLow = item.currentQuantity <= item.minimumQuantity;
 
           return (
-            <View style={styles.card}>
+         <TouchableOpacity
+           style={styles.card}
+           activeOpacity={0.75}
+           onPress={() => router.push(`/stock/${item.id}`)}
+         >
               <View style={styles.cardHeader}>
                 <View
                   style={[
@@ -283,7 +288,7 @@ export default function StockScreen() {
                   </TouchableOpacity>
                 </View>
               </View>
-            </View>
+            </TouchableOpacity>
           );
         }}
       />
