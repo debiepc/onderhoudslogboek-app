@@ -14,7 +14,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { Ionicons } from '@expo/vector-icons';
 import { DatePickerField } from '../../src/components/DatePickerField';
 import { deleteItem, getItemById, updateItem } from '../../src/db/itemRepository';
-import { getAllStockItems } from '../../src/db/stockRepository';
+import { getAllStockItems, updateStockQuantity } from '../../src/db/stockRepository';
 import {
   createTask,
   deleteTask,
@@ -28,6 +28,7 @@ import {
   TaskRequirementWithStock,
 } from '../../src/db/taskStockRepository';
 import { Item, StockItem, Task } from '../../src/types/models';
+import { createMaintenanceLog } from '../../src/db/maintenanceLogRepository';
 
 const CATEGORIES = ['Woning', 'Tuin', 'Voertuig', 'Overig'] as const;
 const INTERVAL_PRESETS = [
@@ -278,6 +279,63 @@ export default function ItemDetailScreen() {
     await loadData();
   };
 
+  const handleCompleteTask = (task: Task) => {
+    const taskReqs = requirementsMap[task.id] ?? [];
+    const todayIso = new Date().toISOString().split('T')[0];
+    const nextDue = getDefaultDueDate(task.intervalDays);
+
+    const stockSummary =
+      taskReqs.length > 0
+        ? `\n\nVoorraad die wordt afgeschreven:\n${taskReqs
+            .map((r) => `• ${r.requiredQuantity} ${r.stockUnit} ${r.stockName}`)
+            .join('\n')}`
+        : '\n\nGeen gekoppelde voorraadartikelen om af te schrijven.';
+
+    const message = `Taak "${task.title}" markeren als uitgevoerd?\n\nVolgende vervaldatum wordt: ${nextDue}${stockSummary}`;
+
+    const performComplete = async () => {
+      // 1. Logboekregel opslaan
+      await createMaintenanceLog({
+        taskId: task.id,
+        completedAt: todayIso,
+        notes: null,
+      });
+
+      // 2. Gekoppelde voorraad automatisch afschrijven
+      await Promise.all(
+        taskReqs.map((req) => {
+          const nextQty = Math.max(
+            0,
+            Number((req.currentQuantity - req.requiredQuantity).toFixed(2))
+          );
+          return updateStockQuantity(req.stockItemId, nextQty);
+        })
+      );
+
+      // 3. Nieuwe vervaldatum herberekenen en opslaan
+      await updateTask(task.id, {
+        title: task.title,
+        description: task.description,
+        intervalDays: task.intervalDays,
+        warningDaysBefore: task.warningDaysBefore,
+        nextDueDate: nextDue,
+      });
+
+      await loadData();
+    };
+
+    if (Platform.OS === 'web') {
+      if (window.confirm(message)) {
+        performComplete();
+      }
+    } else {
+      Alert.alert('Taak uitvoeren', message, [
+        { text: 'Annuleren', style: 'cancel' },
+        { text: 'Uitgevoerd', onPress: performComplete },
+      ]);
+    }
+  };
+
   if (!item) {
     return (
       <View style={styles.center}>
@@ -508,6 +566,14 @@ export default function ItemDetailScreen() {
                   {task.description ? (
                     <Text style={styles.taskDesc}>{task.description}</Text>
                   ) : null}
+
+                  <TouchableOpacity
+                  style={styles.completeBtn}
+                  onPress={() => handleCompleteTask(task)}
+                  >
+                    <Ionicons name="checkmark-done-outline" size={18} color="#ffffff" />
+                    <Text style={styles.completeBtnText}>Markeer als uitgevoerd</Text>
+                  </TouchableOpacity>
 
                   {/* Benodigde voorraadartikelen (Story 3.2.1) */}
                   <View style={styles.reqSection}>
@@ -751,4 +817,21 @@ const styles = StyleSheet.create({
   },
   confirmLinkBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 13 },
   noStockWarning: { fontSize: 12, color: '#64748b' },
+
+  completeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#16a34a',
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    gap: 6,
+    marginTop: 6,
+  },
+  completeBtnText: {
+    color: '#ffffff',
+    fontWeight: '600',
+    fontSize: 14,
+  },
 });
