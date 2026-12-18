@@ -3,6 +3,7 @@ import {
   Alert,
   Platform,
   ScrollView,
+  KeyboardAvoidingView,
   StyleSheet,
   Text,
   TextInput,
@@ -125,177 +126,183 @@ export default function StockDetailScreen() {
   );
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: stockItem.name }} />
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <Stack.Screen options={{ title: stockItem.name }} />
 
-      {/* Hoofdkaart voorraadartikel */}
-      <View style={styles.card}>
-        <View style={styles.headerRow}>
-          <View
-            style={[
-              styles.statusBadge,
-              isOut ? styles.badgeDanger : isLow ? styles.badgeWarning : styles.badgeOk,
-            ]}
-          >
-            <Text
+        {/* Hoofdkaart voorraadartikel */}
+        <View style={styles.card}>
+          <View style={styles.headerRow}>
+            <View
               style={[
-                styles.statusText,
-                isOut ? styles.textDanger : isLow ? styles.textWarning : styles.textOk,
+                styles.statusBadge,
+                isOut ? styles.badgeDanger : isLow ? styles.badgeWarning : styles.badgeOk,
               ]}
             >
-              {isOut
-                ? 'Op (0)'
-                : isLow
-                ? `Bijbestellen (min. ${stockItem.minimumQuantity})`
-                : `Op voorraad (min. ${stockItem.minimumQuantity})`}
+              <Text
+                style={[
+                  styles.statusText,
+                  isOut ? styles.textDanger : isLow ? styles.textWarning : styles.textOk,
+                ]}
+              >
+                {isOut
+                  ? 'Op (0)'
+                  : isLow
+                  ? `Bijbestellen (min. ${stockItem.minimumQuantity})`
+                  : `Op voorraad (min. ${stockItem.minimumQuantity})`}
+              </Text>
+            </View>
+
+            <View style={styles.iconActions}>
+              <TouchableOpacity onPress={() => setEditing((prev) => !prev)} style={styles.iconBtn}>
+                <Ionicons name={editing ? 'close' : 'create-outline'} size={22} color="#2563eb" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleDelete} style={styles.iconBtn}>
+                <Ionicons name="trash-outline" size={22} color="#ef4444" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {editing ? (
+            <View style={styles.editForm}>
+              <Text style={styles.label}>Naam *</Text>
+              <TextInput style={styles.input} value={name} onChangeText={setName} />
+
+              <Text style={styles.label}>Eenheid</Text>
+              <View style={styles.unitRow}>
+                {UNIT_PRESETS.map((u) => (
+                  <TouchableOpacity
+                    key={u}
+                    onPress={() => setUnit(u)}
+                    style={[styles.unitChip, unit === u && styles.unitChipActive]}
+                  >
+                    <Text style={[styles.unitText, unit === u && styles.unitTextActive]}>
+                      {u}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <View style={styles.twoColRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.label}>Huidige voorraad</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="numeric"
+                    value={currentQty}
+                    onChangeText={setCurrentQty}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.label}>Minimumvoorraad</Text>
+                  <TextInput
+                    style={styles.input}
+                    keyboardType="numeric"
+                    value={minQty}
+                    onChangeText={setMinQty}
+                  />
+                </View>
+              </View>
+
+              <Text style={styles.label}>Notities</Text>
+              <TextInput style={styles.input} value={notes} onChangeText={setNotes} />
+
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
+                <Text style={styles.saveBtnText}>Wijzigingen opslaan</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.title}>{stockItem.name}</Text>
+              {stockItem.notes ? <Text style={styles.notes}>{stockItem.notes}</Text> : null}
+
+              <View style={styles.qtyControlRow}>
+                <Text style={styles.qtyLabel}>Huidige voorraad:</Text>
+                <View style={styles.stepper}>
+                  <TouchableOpacity
+                    style={[styles.stepBtn, stockItem.currentQuantity <= 0 && { opacity: 0.4 }]}
+                    disabled={stockItem.currentQuantity <= 0}
+                    onPress={() => handleAdjust(-1)}
+                  >
+                    <Ionicons name="remove" size={18} color="#0f172a" />
+                  </TouchableOpacity>
+                  <View style={styles.qtyBox}>
+                    <Text style={styles.qtyValue}>{stockItem.currentQuantity}</Text>
+                    <Text style={styles.qtyUnit}>{stockItem.unit}</Text>
+                  </View>
+                  <TouchableOpacity style={styles.stepBtn} onPress={() => handleAdjust(1)}>
+                    <Ionicons name="add" size={18} color="#0f172a" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </>
+          )}
+        </View>
+
+        {/* Sectie: Gekoppelde items en onderhoudstaken (Story 3.1.3) */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>
+            Gebruikt bij onderhoud ({linkedTasks.length})
+          </Text>
+          {linkedTasks.length > 0 && (
+            <Text style={styles.totalHint}>
+              Totaal: {totalNeededPerCycle} {stockItem.unit}
+            </Text>
+          )}
+        </View>
+
+        {linkedTasks.length === 0 ? (
+          <View style={styles.placeholderBox}>
+            <Ionicons name="link-outline" size={32} color="#94a3b8" />
+            <Text style={styles.placeholderText}>
+              Dit artikel is nog niet gekoppeld aan een onderhoudstaak. Open een item onder 'Items' om een taak te koppelen.
             </Text>
           </View>
-
-          <View style={styles.iconActions}>
-            <TouchableOpacity onPress={() => setEditing((prev) => !prev)} style={styles.iconBtn}>
-              <Ionicons name={editing ? 'close' : 'create-outline'} size={22} color="#2563eb" />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleDelete} style={styles.iconBtn}>
-              <Ionicons name="trash-outline" size={22} color="#ef4444" />
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {editing ? (
-          <View style={styles.editForm}>
-            <Text style={styles.label}>Naam *</Text>
-            <TextInput style={styles.input} value={name} onChangeText={setName} />
-
-            <Text style={styles.label}>Eenheid</Text>
-            <View style={styles.unitRow}>
-              {UNIT_PRESETS.map((u) => (
-                <TouchableOpacity
-                  key={u}
-                  onPress={() => setUnit(u)}
-                  style={[styles.unitChip, unit === u && styles.unitChipActive]}
-                >
-                  <Text style={[styles.unitText, unit === u && styles.unitTextActive]}>
-                    {u}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <View style={styles.twoColRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Huidige voorraad</Text>
-                <TextInput
-                  style={styles.input}
-                  keyboardType="numeric"
-                  value={currentQty}
-                  onChangeText={setCurrentQty}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.label}>Minimumvoorraad</Text>
-                <TextInput
-                  style={styles.input}
-                  keyboardType="numeric"
-                  value={minQty}
-                  onChangeText={setMinQty}
-                />
-              </View>
-            </View>
-
-            <Text style={styles.label}>Notities</Text>
-            <TextInput style={styles.input} value={notes} onChangeText={setNotes} />
-
-            <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-              <Text style={styles.saveBtnText}>Wijzigingen opslaan</Text>
-            </TouchableOpacity>
-          </View>
         ) : (
-          <>
-            <Text style={styles.title}>{stockItem.name}</Text>
-            {stockItem.notes ? <Text style={styles.notes}>{stockItem.notes}</Text> : null}
-
-            <View style={styles.qtyControlRow}>
-              <Text style={styles.qtyLabel}>Huidige voorraad:</Text>
-              <View style={styles.stepper}>
-                <TouchableOpacity
-                  style={[styles.stepBtn, stockItem.currentQuantity <= 0 && { opacity: 0.4 }]}
-                  disabled={stockItem.currentQuantity <= 0}
-                  onPress={() => handleAdjust(-1)}
-                >
-                  <Ionicons name="remove" size={18} color="#0f172a" />
-                </TouchableOpacity>
-                <View style={styles.qtyBox}>
-                  <Text style={styles.qtyValue}>{stockItem.currentQuantity}</Text>
-                  <Text style={styles.qtyUnit}>{stockItem.unit}</Text>
+          <View style={{ gap: 10 }}>
+            {linkedTasks.map((link) => (
+              <TouchableOpacity
+                key={link.requirementId}
+                style={styles.linkCard}
+                activeOpacity={0.7}
+                onPress={() => router.push(`/item/${link.itemId}`)}
+              >
+                <View style={styles.linkTopRow}>
+                  <View style={styles.catBadge}>
+                    <Text style={styles.catBadgeText}>{link.itemCategory}</Text>
+                  </View>
+                  <View style={styles.reqBadge}>
+                    <Text style={styles.reqBadgeText}>
+                      Nodig: {link.requiredQuantity} {stockItem.unit}
+                    </Text>
+                  </View>
                 </View>
-                <TouchableOpacity style={styles.stepBtn} onPress={() => handleAdjust(1)}>
-                  <Ionicons name="add" size={18} color="#0f172a" />
-                </TouchableOpacity>
-              </View>
-            </View>
-          </>
+
+                <Text style={styles.linkItemName}>{link.itemName}</Text>
+                <Text style={styles.linkTaskTitle}>Taak: {link.taskTitle}</Text>
+
+                <View style={styles.linkFooter}>
+                  <Ionicons name="calendar-outline" size={14} color="#64748b" />
+                  <Text style={styles.metaText}>Gepland: {link.nextDueDate}</Text>
+                  <Text style={styles.metaDot}>•</Text>
+                  <Text style={styles.metaText}>Elke {link.intervalDays}d</Text>
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color="#94a3b8"
+                    style={{ marginLeft: 'auto' }}
+                  />
+                </View>
+              </TouchableOpacity>
+            ))}
+          </View>
         )}
-      </View>
-
-      {/* Sectie: Gekoppelde items en onderhoudstaken (Story 3.1.3) */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>
-          Gebruikt bij onderhoud ({linkedTasks.length})
-        </Text>
-        {linkedTasks.length > 0 && (
-          <Text style={styles.totalHint}>
-            Totaal: {totalNeededPerCycle} {stockItem.unit}
-          </Text>
-        )}
-      </View>
-
-      {linkedTasks.length === 0 ? (
-        <View style={styles.placeholderBox}>
-          <Ionicons name="link-outline" size={32} color="#94a3b8" />
-          <Text style={styles.placeholderText}>
-            Dit artikel is nog niet gekoppeld aan een onderhoudstaak. Open een item onder 'Items' om een taak te koppelen.
-          </Text>
-        </View>
-      ) : (
-        <View style={{ gap: 10 }}>
-          {linkedTasks.map((link) => (
-            <TouchableOpacity
-              key={link.requirementId}
-              style={styles.linkCard}
-              activeOpacity={0.7}
-              onPress={() => router.push(`/item/${link.itemId}`)}
-            >
-              <View style={styles.linkTopRow}>
-                <View style={styles.catBadge}>
-                  <Text style={styles.catBadgeText}>{link.itemCategory}</Text>
-                </View>
-                <View style={styles.reqBadge}>
-                  <Text style={styles.reqBadgeText}>
-                    Nodig: {link.requiredQuantity} {stockItem.unit}
-                  </Text>
-                </View>
-              </View>
-
-              <Text style={styles.linkItemName}>{link.itemName}</Text>
-              <Text style={styles.linkTaskTitle}>Taak: {link.taskTitle}</Text>
-
-              <View style={styles.linkFooter}>
-                <Ionicons name="calendar-outline" size={14} color="#64748b" />
-                <Text style={styles.metaText}>Gepland: {link.nextDueDate}</Text>
-                <Text style={styles.metaDot}>•</Text>
-                <Text style={styles.metaText}>Elke {link.intervalDays}d</Text>
-                <Ionicons
-                  name="chevron-forward"
-                  size={16}
-                  color="#94a3b8"
-                  style={{ marginLeft: 'auto' }}
-                />
-              </View>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 

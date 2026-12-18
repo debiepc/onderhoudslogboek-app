@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
   Alert,
+  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -11,15 +12,22 @@ import {
 } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { DatePickerField } from '../../src/components/DatePickerField';
 import { deleteItem, getItemById, updateItem } from '../../src/db/itemRepository';
+import { getAllStockItems } from '../../src/db/stockRepository';
 import {
   createTask,
   deleteTask,
   getTasksByItemId,
   updateTask,
 } from '../../src/db/taskRepository';
-import { Item, Task } from '../../src/types/models';
-import { DatePickerField } from '../../src/components/DatePickerField';
+import {
+  getRequirementsForTask,
+  removeTaskStockRequirement,
+  setTaskStockRequirement,
+  TaskRequirementWithStock,
+} from '../../src/db/taskStockRepository';
+import { Item, StockItem, Task } from '../../src/types/models';
 
 const CATEGORIES = ['Woning', 'Tuin', 'Voertuig', 'Overig'] as const;
 const INTERVAL_PRESETS = [
@@ -60,6 +68,10 @@ export default function ItemDetailScreen() {
 
   const [item, setItem] = useState<Item | null>(null);
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [stockItems, setStockItems] = useState<StockItem[]>([]);
+  const [requirementsMap, setRequirementsMap] = useState<
+    Record<number, TaskRequirementWithStock[]>
+  >({});
   const [editing, setEditing] = useState(false);
 
   // Taak formulier state (voor zowel nieuw als bewerken)
@@ -71,6 +83,11 @@ export default function ItemDetailScreen() {
   const [warningDays, setWarningDays] = useState('14');
   const [nextDueDate, setNextDueDate] = useState(() => getDefaultDueDate(180));
 
+  // Voorraad koppelen per taak
+  const [linkingTaskId, setLinkingTaskId] = useState<number | null>(null);
+  const [selectedStockId, setSelectedStockId] = useState<number | null>(null);
+  const [requiredQtyInput, setRequiredQtyInput] = useState('1');
+
   // Item bewerk-velden
   const [name, setName] = useState('');
   const [category, setCategory] = useState<string>('Woning');
@@ -79,12 +96,20 @@ export default function ItemDetailScreen() {
 
   const loadData = useCallback(async () => {
     if (Number.isNaN(itemId)) return;
-    const [foundItem, itemTasks] = await Promise.all([
+    const [foundItem, itemTasks, allStock] = await Promise.all([
       getItemById(itemId),
       getTasksByItemId(itemId),
+      getAllStockItems(),
     ]);
+
     setItem(foundItem);
     setTasks(itemTasks);
+    setStockItems(allStock);
+
+    const reqPairs = await Promise.all(
+      itemTasks.map(async (t) => [t.id, await getRequirementsForTask(t.id)] as const)
+    );
+    setRequirementsMap(Object.fromEntries(reqPairs));
 
     if (foundItem) {
       setName(foundItem.name);
@@ -180,7 +205,7 @@ export default function ItemDetailScreen() {
     }
 
     if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDueDate.trim())) {
-      const msg = 'Gebruik het datumformaat JJJJ-MM-DD (bijv. 2027-06-15).';
+      const msg = 'Selecteer een geldige datum.';
       Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Ongeldige datum', msg);
       return;
     }
@@ -220,6 +245,39 @@ export default function ItemDetailScreen() {
     }
   };
 
+  // Voorraad koppelen handlers (Story 3.2.1)
+  const toggleStockLinkForm = (taskId: number) => {
+    if (linkingTaskId === taskId) {
+      setLinkingTaskId(null);
+      setSelectedStockId(null);
+      setRequiredQtyInput('1');
+    } else {
+      setLinkingTaskId(taskId);
+      setSelectedStockId(stockItems.length > 0 ? stockItems[0].id : null);
+      setRequiredQtyInput('1');
+    }
+  };
+
+  const handleSaveStockRequirement = async (taskId: number) => {
+    const parsedQty = parseFloat(requiredQtyInput.replace(',', '.'));
+    if (!selectedStockId || Number.isNaN(parsedQty) || parsedQty <= 0) {
+      const msg = 'Selecteer een voorraadartikel en een geldig aantal groter dan 0.';
+      Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Ongeldige invoer', msg);
+      return;
+    }
+
+    await setTaskStockRequirement(taskId, selectedStockId, parsedQty);
+    setLinkingTaskId(null);
+    setSelectedStockId(null);
+    setRequiredQtyInput('1');
+    await loadData();
+  };
+
+  const handleRemoveRequirement = async (reqId: number) => {
+    await removeTaskStockRequirement(reqId);
+    await loadData();
+  };
+
   if (!item) {
     return (
       <View style={styles.center}>
@@ -230,224 +288,334 @@ export default function ItemDetailScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: item.name }} />
+    <KeyboardAvoidingView
+      style={{ flex: 1 }}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    >
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+        <Stack.Screen options={{ title: item.name }} />
 
-      {/* Item Eigenschappen Kaart */}
-      <View style={styles.card}>
-        <View style={styles.headerRow}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{item.category}</Text>
+        {/* Item Eigenschappen Kaart */}
+        <View style={styles.card}>
+          <View style={styles.headerRow}>
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{item.category}</Text>
+            </View>
+            <View style={styles.iconActions}>
+              <TouchableOpacity onPress={() => setEditing((prev) => !prev)} style={styles.iconBtn}>
+                <Ionicons name={editing ? 'close' : 'create-outline'} size={22} color="#2563eb" />
+              </TouchableOpacity>
+              <TouchableOpacity onPress={handleDeleteItem} style={styles.iconBtn}>
+                <Ionicons name="trash-outline" size={22} color="#ef4444" />
+              </TouchableOpacity>
+            </View>
           </View>
-          <View style={styles.iconActions}>
-            <TouchableOpacity onPress={() => setEditing((prev) => !prev)} style={styles.iconBtn}>
-              <Ionicons name={editing ? 'close' : 'create-outline'} size={22} color="#2563eb" />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={handleDeleteItem} style={styles.iconBtn}>
-              <Ionicons name="trash-outline" size={22} color="#ef4444" />
-            </TouchableOpacity>
-          </View>
+
+          {editing ? (
+            <View style={styles.editForm}>
+              <Text style={styles.label}>Naam *</Text>
+              <TextInput style={styles.input} value={name} onChangeText={setName} />
+
+              <Text style={styles.label}>Categorie</Text>
+              <View style={styles.catRow}>
+                {CATEGORIES.map((cat) => (
+                  <TouchableOpacity
+                    key={cat}
+                    onPress={() => setCategory(cat)}
+                    style={[styles.catChip, category === cat && styles.catChipActive]}
+                  >
+                    <Text style={[styles.catText, category === cat && styles.catTextActive]}>
+                      {cat}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <Text style={styles.label}>Locatie</Text>
+              <TextInput style={styles.input} value={location} onChangeText={setLocation} />
+
+              <Text style={styles.label}>Notities</Text>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={notes}
+                onChangeText={setNotes}
+                multiline
+              />
+
+              <TouchableOpacity style={styles.saveBtn} onPress={handleSaveItem}>
+                <Text style={styles.saveBtnText}>Wijzigingen opslaan</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.title}>{item.name}</Text>
+              {item.location ? (
+                <View style={styles.metaRow}>
+                  <Ionicons name="location-outline" size={16} color="#64748b" />
+                  <Text style={styles.metaText}>{item.location}</Text>
+                </View>
+              ) : null}
+              {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
+            </>
+          )}
         </View>
 
-        {editing ? (
-          <View style={styles.editForm}>
-            <Text style={styles.label}>Naam *</Text>
-            <TextInput style={styles.input} value={name} onChangeText={setName} />
+        {/* Onderhoudstaken Sectie */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Onderhoudstaken ({tasks.length})</Text>
+          <TouchableOpacity style={styles.smallAddBtn} onPress={openNewTaskForm}>
+            <Ionicons
+              name={taskFormOpen && editingTaskId === null ? 'close' : 'add'}
+              size={18}
+              color="#ffffff"
+            />
+            <Text style={styles.smallAddBtnText}>
+              {taskFormOpen && editingTaskId === null ? 'Sluiten' : 'Nieuwe taak'}
+            </Text>
+          </TouchableOpacity>
+        </View>
 
-            <Text style={styles.label}>Categorie</Text>
+        {/* Formulier nieuwe of te bewerken taak */}
+        {taskFormOpen && (
+          <View style={styles.formCard}>
+            <View style={styles.formHeaderRow}>
+              <Text style={styles.formTitle}>
+                {editingTaskId !== null ? 'Taak bewerken' : 'Periodieke taak toevoegen'}
+              </Text>
+              {editingTaskId !== null && (
+                <TouchableOpacity onPress={resetTaskForm}>
+                  <Ionicons name="close" size={20} color="#64748b" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            <Text style={styles.label}>Taaknaam *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Bijv. Filters vervangen, Olie verversen"
+              value={taskTitle}
+              onChangeText={setTaskTitle}
+            />
+
+            <Text style={styles.label}>Snelkeuze interval</Text>
             <View style={styles.catRow}>
-              {CATEGORIES.map((cat) => (
+              {INTERVAL_PRESETS.map((preset) => (
                 <TouchableOpacity
-                  key={cat}
-                  onPress={() => setCategory(cat)}
-                  style={[styles.catChip, category === cat && styles.catChipActive]}
+                  key={preset.days}
+                  onPress={() => handleSelectPreset(preset.days)}
+                  style={[
+                    styles.catChip,
+                    Number(intervalDays) === preset.days && styles.catChipActive,
+                  ]}
                 >
-                  <Text style={[styles.catText, category === cat && styles.catTextActive]}>
-                    {cat}
+                  <Text
+                    style={[
+                      styles.catText,
+                      Number(intervalDays) === preset.days && styles.catTextActive,
+                    ]}
+                  >
+                    {preset.label}
                   </Text>
                 </TouchableOpacity>
               ))}
             </View>
 
-            <Text style={styles.label}>Locatie</Text>
-            <TextInput style={styles.input} value={location} onChangeText={setLocation} />
+            <View style={styles.twoColRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Interval (dagen) *</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={intervalDays}
+                  onChangeText={setIntervalDays}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Waarschuwing vooraf (d)</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="numeric"
+                  value={warningDays}
+                  onChangeText={setWarningDays}
+                />
+              </View>
+            </View>
 
-            <Text style={styles.label}>Notities</Text>
+            <Text style={styles.label}>Eerstvolgende vervaldatum *</Text>
+            <DatePickerField value={nextDueDate} onChange={setNextDueDate} />
+
+            <Text style={styles.label}>Instructies / Toelichting (optioneel)</Text>
             <TextInput
               style={[styles.input, styles.textArea]}
-              value={notes}
-              onChangeText={setNotes}
+              placeholder="Bijv. Eerst stroom uitschakelen, stofzuigen..."
+              value={taskDescription}
+              onChangeText={setTaskDescription}
               multiline
             />
 
-            <TouchableOpacity style={styles.saveBtn} onPress={handleSaveItem}>
-              <Text style={styles.saveBtnText}>Wijzigingen opslaan</Text>
+            <TouchableOpacity style={styles.saveBtn} onPress={handleSaveTask}>
+              <Text style={styles.saveBtnText}>
+                {editingTaskId !== null ? 'Wijzigingen opslaan' : 'Taak opslaan'}
+              </Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <>
-            <Text style={styles.title}>{item.name}</Text>
-            {item.location ? (
-              <View style={styles.metaRow}>
-                <Ionicons name="location-outline" size={16} color="#64748b" />
-                <Text style={styles.metaText}>{item.location}</Text>
-              </View>
-            ) : null}
-            {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
-          </>
         )}
-      </View>
 
-      {/* Onderhoudstaken Sectie */}
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Onderhoudstaken ({tasks.length})</Text>
-        <TouchableOpacity style={styles.smallAddBtn} onPress={openNewTaskForm}>
-          <Ionicons
-            name={taskFormOpen && editingTaskId === null ? 'close' : 'add'}
-            size={18}
-            color="#ffffff"
-          />
-          <Text style={styles.smallAddBtnText}>
-            {taskFormOpen && editingTaskId === null ? 'Sluiten' : 'Nieuwe taak'}
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Formulier nieuwe of te bewerken taak */}
-      {taskFormOpen && (
-        <View style={styles.formCard}>
-          <View style={styles.formHeaderRow}>
-            <Text style={styles.formTitle}>
-              {editingTaskId !== null ? 'Taak bewerken' : 'Periodieke taak toevoegen'}
+        {/* Lijst van gekoppelde taken */}
+        {tasks.length === 0 ? (
+          <View style={styles.placeholderBox}>
+            <Ionicons name="calendar-outline" size={32} color="#94a3b8" />
+            <Text style={styles.placeholderText}>
+              Nog geen onderhoudstaken gekoppeld aan {item.name}. Klik op '+ Nieuwe taak'.
             </Text>
-            {editingTaskId !== null && (
-              <TouchableOpacity onPress={resetTaskForm}>
-                <Ionicons name="close" size={20} color="#64748b" />
-              </TouchableOpacity>
-            )}
           </View>
+        ) : (
+          <View style={{ gap: 10 }}>
+            {tasks.map((task) => {
+              const status = getTaskStatus(task);
+              const taskReqs = requirementsMap[task.id] ?? [];
+              const isLinking = linkingTaskId === task.id;
 
-          <Text style={styles.label}>Taaknaam *</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Bijv. Filters vervangen, Olie verversen"
-            value={taskTitle}
-            onChangeText={setTaskTitle}
-          />
-
-          <Text style={styles.label}>Snelkeuze interval</Text>
-          <View style={styles.catRow}>
-            {INTERVAL_PRESETS.map((preset) => (
-              <TouchableOpacity
-                key={preset.days}
-                onPress={() => handleSelectPreset(preset.days)}
-                style={[
-                  styles.catChip,
-                  Number(intervalDays) === preset.days && styles.catChipActive,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.catText,
-                    Number(intervalDays) === preset.days && styles.catTextActive,
-                  ]}
-                >
-                  {preset.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <View style={styles.twoColRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Interval (dagen) *</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={intervalDays}
-                onChangeText={setIntervalDays}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Waarschuwing vooraf (d)</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={warningDays}
-                onChangeText={setWarningDays}
-              />
-            </View>
-          </View>
-
-          <Text style={styles.label}>Eerstvolgende vervaldatum *</Text>
-          <DatePickerField value={nextDueDate} onChange={setNextDueDate} />
-
-          <Text style={styles.label}>Instructies / Toelichting (optioneel)</Text>
-          <TextInput
-            style={[styles.input, styles.textArea]}
-            placeholder="Bijv. Eerst stroom uitschakelen, stofzuigen..."
-            value={taskDescription}
-            onChangeText={setTaskDescription}
-            multiline
-          />
-
-          <TouchableOpacity style={styles.saveBtn} onPress={handleSaveTask}>
-            <Text style={styles.saveBtnText}>
-              {editingTaskId !== null ? 'Wijzigingen opslaan' : 'Taak opslaan'}
-            </Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Lijst van gekoppelde taken */}
-      {tasks.length === 0 ? (
-        <View style={styles.placeholderBox}>
-          <Ionicons name="calendar-outline" size={32} color="#94a3b8" />
-          <Text style={styles.placeholderText}>
-            Nog geen onderhoudstaken gekoppeld aan {item.name}. Klik op '+ Nieuwe taak'.
-          </Text>
-        </View>
-      ) : (
-        <View style={{ gap: 10 }}>
-          {tasks.map((task) => {
-            const status = getTaskStatus(task);
-            return (
-              <View key={task.id} style={styles.taskCard}>
-                <View style={styles.taskTopRow}>
-                  <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
-                    <Text style={[styles.statusText, { color: status.color }]}>
-                      {status.label}
-                    </Text>
+              return (
+                <View key={task.id} style={styles.taskCard}>
+                  <View style={styles.taskTopRow}>
+                    <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
+                      <Text style={[styles.statusText, { color: status.color }]}>
+                        {status.label}
+                      </Text>
+                    </View>
+                    <View style={styles.iconActions}>
+                      <TouchableOpacity onPress={() => openEditTaskForm(task)}>
+                        <Ionicons name="create-outline" size={19} color="#2563eb" />
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={() => handleDeleteTask(task)}>
+                        <Ionicons name="trash-outline" size={19} color="#ef4444" />
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                  <View style={styles.iconActions}>
-                    <TouchableOpacity onPress={() => openEditTaskForm(task)}>
-                      <Ionicons name="create-outline" size={19} color="#2563eb" />
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => handleDeleteTask(task)}>
-                      <Ionicons name="trash-outline" size={19} color="#ef4444" />
-                    </TouchableOpacity>
+
+                  <Text style={styles.taskTitle}>{task.title}</Text>
+
+                  <View style={styles.taskMetaRow}>
+                    <Ionicons name="calendar-outline" size={14} color="#64748b" />
+                    <Text style={styles.metaText}>Gepland: {task.nextDueDate}</Text>
+                    <Text style={styles.metaDot}>•</Text>
+                    <Ionicons name="repeat-outline" size={14} color="#64748b" />
+                    <Text style={styles.metaText}>Elke {task.intervalDays}d</Text>
+                  </View>
+
+                  {task.description ? (
+                    <Text style={styles.taskDesc}>{task.description}</Text>
+                  ) : null}
+
+                  {/* Benodigde voorraadartikelen (Story 3.2.1) */}
+                  <View style={styles.reqSection}>
+                    <View style={styles.reqHeader}>
+                      <Text style={styles.reqSectionTitle}>
+                        Benodigd materiaal ({taskReqs.length})
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.linkStockBtn}
+                        onPress={() => toggleStockLinkForm(task.id)}
+                      >
+                        <Ionicons
+                          name={isLinking ? 'close' : 'cube-outline'}
+                          size={15}
+                          color="#2563eb"
+                        />
+                        <Text style={styles.linkStockBtnText}>
+                          {isLinking ? 'Sluiten' : '+ Voorraad koppelen'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {taskReqs.map((req) => {
+                      const enough = req.currentQuantity >= req.requiredQuantity;
+                      return (
+                        <View key={req.id} style={styles.reqRow}>
+                          <Ionicons
+                            name={enough ? 'checkmark-circle' : 'alert-circle'}
+                            size={16}
+                            color={enough ? '#15803d' : '#dc2626'}
+                          />
+                          <Text style={styles.reqText}>
+                            <Text style={{ fontWeight: '600' }}>
+                              {req.requiredQuantity} {req.stockUnit}
+                            </Text>{' '}
+                            {req.stockName}{' '}
+                            <Text style={{ color: enough ? '#64748b' : '#dc2626' }}>
+                              (voorraad: {req.currentQuantity})
+                            </Text>
+                          </Text>
+                          <TouchableOpacity onPress={() => handleRemoveRequirement(req.id)}>
+                            <Ionicons name="close-circle-outline" size={18} color="#94a3b8" />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
+
+                    {/* Inline formulier om voorraadartikel te koppelen */}
+                    {isLinking && (
+                      <View style={styles.linkFormBox}>
+                        {stockItems.length === 0 ? (
+                          <Text style={styles.noStockWarning}>
+                            Je hebt nog geen voorraadartikelen aangemaakt onder het tabblad 'Voorraad'.
+                          </Text>
+                        ) : (
+                          <>
+                            <Text style={styles.miniLabel}>Kies voorraadartikel:</Text>
+                            <View style={styles.catRow}>
+                              {stockItems.map((s) => (
+                                <TouchableOpacity
+                                  key={s.id}
+                                  onPress={() => setSelectedStockId(s.id)}
+                                  style={[
+                                    styles.catChip,
+                                    selectedStockId === s.id && styles.catChipActive,
+                                  ]}
+                                >
+                                  <Text
+                                    style={[
+                                      styles.catText,
+                                      selectedStockId === s.id && styles.catTextActive,
+                                    ]}
+                                  >
+                                    {s.name} ({s.currentQuantity} {s.unit})
+                                  </Text>
+                                </TouchableOpacity>
+                              ))}
+                            </View>
+
+                            <View style={styles.linkQtyRow}>
+                              <View style={{ flex: 1 }}>
+                                <Text style={styles.miniLabel}>Benodigd aantal per beurt:</Text>
+                                <TextInput
+                                  style={styles.miniInput}
+                                  keyboardType="numeric"
+                                  value={requiredQtyInput}
+                                  onChangeText={setRequiredQtyInput}
+                                />
+                              </View>
+                              <TouchableOpacity
+                                style={styles.confirmLinkBtn}
+                                onPress={() => handleSaveStockRequirement(task.id)}
+                              >
+                                <Text style={styles.confirmLinkBtnText}>Koppelen</Text>
+                              </TouchableOpacity>
+                            </View>
+                          </>
+                        )}
+                      </View>
+                    )}
                   </View>
                 </View>
-
-                <Text style={styles.taskTitle}>{task.title}</Text>
-
-                <View style={styles.taskMetaRow}>
-                  <Ionicons name="calendar-outline" size={14} color="#64748b" />
-                  <Text style={styles.metaText}>Gepland: {task.nextDueDate}</Text>
-                  <Text style={styles.metaDot}>•</Text>
-                  <Ionicons name="repeat-outline" size={14} color="#64748b" />
-                  <Text style={styles.metaText}>Elke {task.intervalDays}d</Text>
-                </View>
-
-                {task.description ? (
-                  <Text style={styles.taskDesc}>{task.description}</Text>
-                ) : null}
-              </View>
-            );
-          })}
-        </View>
-      )}
-    </ScrollView>
+              );
+            })}
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -489,7 +657,7 @@ const styles = StyleSheet.create({
   textArea: { minHeight: 64, textAlignVertical: 'top' },
   twoColRow: { flexDirection: 'row', gap: 10 },
   catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  catChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#cbd5e1' },
+  catChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
   catChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
   catText: { fontSize: 12, color: '#334155' },
   catTextActive: { color: '#ffffff', fontWeight: '600' },
@@ -532,4 +700,55 @@ const styles = StyleSheet.create({
   taskTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
   taskMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   taskDesc: { fontSize: 13, color: '#475569', marginTop: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  reqSection: {
+    marginTop: 6,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+    gap: 6,
+  },
+  reqHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  reqSectionTitle: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  linkStockBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
+  linkStockBtnText: { fontSize: 12, fontWeight: '600', color: '#2563eb' },
+  reqRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 6,
+  },
+  reqText: { flex: 1, fontSize: 13, color: '#1e293b' },
+  linkFormBox: {
+    backgroundColor: '#f8fafc',
+    padding: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    gap: 8,
+    marginTop: 4,
+  },
+  miniLabel: { fontSize: 12, fontWeight: '600', color: '#334155' },
+  linkQtyRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  miniInput: {
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    fontSize: 14,
+    backgroundColor: '#ffffff',
+    color: '#0f172a',
+    marginTop: 4,
+  },
+  confirmLinkBtn: {
+    backgroundColor: '#2563eb',
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 8,
+  },
+  confirmLinkBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 13 },
+  noStockWarning: { fontSize: 12, color: '#64748b' },
 });
