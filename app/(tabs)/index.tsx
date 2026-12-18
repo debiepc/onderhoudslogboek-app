@@ -9,6 +9,10 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getAllTasksWithItem, TaskWithItem } from '../../src/db/taskRepository';
+import {
+  getRequirementsForTask,
+  TaskRequirementWithStock,
+} from '../../src/db/taskStockRepository';
 
 type FilterMode = 'all' | 'overdue' | 'upcoming';
 
@@ -65,11 +69,19 @@ function getTaskStatusInfo(task: TaskWithItem): TaskStatusInfo {
 export default function DashboardScreen() {
   const router = useRouter();
   const [tasks, setTasks] = useState<TaskWithItem[]>([]);
+  const [requirementsMap, setRequirementsMap] = useState<
+    Record<number, TaskRequirementWithStock[]>
+  >({});
   const [filter, setFilter] = useState<FilterMode>('all');
 
   const loadDashboard = useCallback(async () => {
     const data = await getAllTasksWithItem();
     setTasks(data);
+
+    const reqPairs = await Promise.all(
+      data.map(async (t) => [t.id, await getRequirementsForTask(t.id)] as const)
+    );
+    setRequirementsMap(Object.fromEntries(reqPairs));
   }, []);
 
   useFocusEffect(
@@ -80,11 +92,16 @@ export default function DashboardScreen() {
 
   const enriched = useMemo(
     () =>
-      tasks.map((task) => ({
-        task,
-        status: getTaskStatusInfo(task),
-      })),
-    [tasks]
+      tasks.map((task) => {
+        const reqs = requirementsMap[task.id] ?? [];
+        const shortages = reqs.filter((r) => r.currentQuantity < r.requiredQuantity);
+        return {
+          task,
+          status: getTaskStatusInfo(task),
+          shortages,
+        };
+      }),
+    [tasks, requirementsMap]
   );
 
   const counts = useMemo(() => {
@@ -99,6 +116,17 @@ export default function DashboardScreen() {
     return { overdue, upcoming, planned };
   }, [enriched]);
 
+  // Pre-onderhoud voorraadcheck voor taken die te laat of binnenkort zijn (Story 4.2.1)
+  const urgentShortageTasks = useMemo(
+    () =>
+      enriched.filter(
+        (entry) =>
+          (entry.status.bucket === 'overdue' || entry.status.bucket === 'upcoming') &&
+          entry.shortages.length > 0
+      ),
+    [enriched]
+  );
+
   const filtered = useMemo(() => {
     if (filter === 'all') return enriched;
     return enriched.filter((entry) => entry.status.bucket === filter);
@@ -106,7 +134,6 @@ export default function DashboardScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Samenvatting tellers */}
       {/* Samenvatting tellers (tevens filterknoppen) */}
       <View style={styles.summaryRow}>
         <TouchableOpacity
@@ -149,6 +176,37 @@ export default function DashboardScreen() {
         </TouchableOpacity>
       </View>
 
+      {/* Pre-onderhoud voorraadcheck waarschuwingskaart (Story 4.2.1) */}
+      {urgentShortageTasks.length > 0 && (
+        <TouchableOpacity
+          style={styles.warningCard}
+          activeOpacity={0.8}
+          onPress={() => router.push('/(tabs)/stock')}
+        >
+          <View style={styles.warningHeader}>
+            <Ionicons name="warning" size={20} color="#dc2626" />
+            <Text style={styles.warningTitle}>
+              Voorraadtekort voor {urgentShortageTasks.length} aankomende{' '}
+              {urgentShortageTasks.length === 1 ? 'taak' : 'taken'}
+            </Text>
+            <Ionicons name="chevron-forward" size={18} color="#991b1b" />
+          </View>
+          <View style={styles.warningList}>
+            {urgentShortageTasks.map(({ task, shortages }) => (
+              <Text key={task.id} style={styles.warningItemText}>
+                • <Text style={{ fontWeight: '700' }}>{task.itemName}</Text> ({task.title}):{' '}
+                {shortages
+                  .map(
+                    (s) =>
+                      `${s.stockName} (${s.currentQuantity}/${s.requiredQuantity} ${s.stockUnit})`
+                  )
+                  .join(', ')}
+              </Text>
+            ))}
+          </View>
+        </TouchableOpacity>
+      )}
+
       {/* Chronologische takenlijst */}
       <FlatList
         data={filtered}
@@ -164,7 +222,7 @@ export default function DashboardScreen() {
             </Text>
           </View>
         }
-        renderItem={({ item: { task, status } }) => (
+        renderItem={({ item: { task, status, shortages } }) => (
           <TouchableOpacity
             style={styles.card}
             activeOpacity={0.75}
@@ -174,10 +232,18 @@ export default function DashboardScreen() {
               <View style={styles.catBadge}>
                 <Text style={styles.catBadgeText}>{task.itemCategory}</Text>
               </View>
-              <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
-                <Text style={[styles.statusText, { color: status.color }]}>
-                  {status.label}
-                </Text>
+              <View style={styles.badgeGroup}>
+                {shortages.length > 0 && (
+                  <View style={styles.shortageBadge}>
+                    <Ionicons name="alert-circle" size={12} color="#dc2626" />
+                    <Text style={styles.shortageBadgeText}>Tekort</Text>
+                  </View>
+                )}
+                <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
+                  <Text style={[styles.statusText, { color: status.color }]}>
+                    {status.label}
+                  </Text>
+                </View>
               </View>
             </View>
 
@@ -216,9 +282,6 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 12,
   },
-  summaryActiveOverdue: { backgroundColor: '#fef2f2', borderColor: '#dc2626' },
-  summaryActiveUpcoming: { backgroundColor: '#fffbeb', borderColor: '#d97706' },
-  summaryActivePlanned: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
   summaryCard: {
     flex: 1,
     backgroundColor: '#ffffff',
@@ -231,9 +294,34 @@ const styles = StyleSheet.create({
   summaryOverdue: { borderTopWidth: 3, borderTopColor: '#dc2626' },
   summaryUpcoming: { borderTopWidth: 3, borderTopColor: '#d97706' },
   summaryPlanned: { borderTopWidth: 3, borderTopColor: '#16a34a' },
+  summaryActiveOverdue: { backgroundColor: '#fef2f2', borderColor: '#dc2626' },
+  summaryActiveUpcoming: { backgroundColor: '#fffbeb', borderColor: '#d97706' },
+  summaryActivePlanned: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
   summaryValue: { fontSize: 22, fontWeight: '700' },
   summaryLabel: { fontSize: 12, color: '#64748b', marginTop: 2, fontWeight: '500' },
-
+  warningCard: {
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fca5a5',
+    borderRadius: 12,
+    marginHorizontal: 12,
+    marginBottom: 12,
+    padding: 12,
+    gap: 6,
+  },
+  warningHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  warningTitle: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#991b1b',
+  },
+  warningList: { gap: 3, paddingLeft: 2 },
+  warningItemText: { fontSize: 12.5, color: '#7f1d1d', lineHeight: 18 },
   listContent: { padding: 12, paddingTop: 2, gap: 10, paddingBottom: 32 },
   emptyBox: {
     backgroundColor: '#ffffff',
@@ -260,6 +348,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  badgeGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   catBadge: {
     backgroundColor: '#eff6ff',
     paddingHorizontal: 8,
@@ -267,6 +356,18 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   catBadgeText: { color: '#1d4ed8', fontSize: 11, fontWeight: '600' },
+  shortageBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: '#fef2f2',
+    borderWidth: 1,
+    borderColor: '#fecaca',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  shortageBadgeText: { fontSize: 11, fontWeight: '700', color: '#dc2626' },
   statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   statusText: { fontSize: 12, fontWeight: '700' },
   taskTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginTop: 2 },

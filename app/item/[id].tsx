@@ -596,10 +596,15 @@ export default function ItemDetailScreen() {
                       </TouchableOpacity>
                     </View>
 
-                    {taskReqs.map((req) => {
-                      const enough = req.currentQuantity >= req.requiredQuantity;
-                      return (
-                        <View key={req.id} style={styles.reqRow}>
+                  {taskReqs.map((req) => {
+                    const enough = req.currentQuantity >= req.requiredQuantity;
+                    return (
+                      <View key={req.id} style={styles.reqRow}>
+                        <TouchableOpacity
+                          style={styles.reqLinkArea}
+                          activeOpacity={0.7}
+                          onPress={() => router.push(`/stock/${req.stockItemId}`)}
+                        >
                           <Ionicons
                             name={enough ? 'checkmark-circle' : 'alert-circle'}
                             size={16}
@@ -614,12 +619,14 @@ export default function ItemDetailScreen() {
                               (voorraad: {req.currentQuantity})
                             </Text>
                           </Text>
-                          <TouchableOpacity onPress={() => handleRemoveRequirement(req.id)}>
-                            <Ionicons name="close-circle-outline" size={18} color="#94a3b8" />
-                          </TouchableOpacity>
-                        </View>
-                      );
-                    })}
+                          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
+                        </TouchableOpacity>
+                        <TouchableOpacity onPress={() => handleRemoveRequirement(req.id)}>
+                          <Ionicons name="close-circle-outline" size={18} color="#94a3b8" />
+                        </TouchableOpacity>
+                      </View>
+                    );
+                  })}
 
                     {/* Inline formulier om voorraadartikel te koppelen */}
                     {isLinking && (
@@ -833,5 +840,11 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontWeight: '600',
     fontSize: 14,
+  },
+  reqLinkArea: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
 });
