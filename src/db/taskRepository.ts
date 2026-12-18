@@ -1,5 +1,5 @@
 import { getDatabase } from './database';
-import { Task } from '../types/models';
+import { Task, Item } from '../types/models';
 
 export async function getTasksByItemId(itemId: number): Promise<Task[]> {
   const db = await getDatabase();
@@ -98,4 +98,46 @@ export async function updateTask(
       id,
     ]
   );
+}
+
+export interface TaskWithItem extends Task {
+  itemName: string;
+  itemCategory: string;
+  itemLocation: string | null;
+}
+
+export async function getAllTasksWithItem(): Promise<TaskWithItem[]> {
+  const db = await getDatabase();
+  const rows = await db.getAllAsync<{
+    id: number;
+    item_id: number;
+    title: string;
+    description: string | null;
+    interval_days: number;
+    warning_days_before: number;
+    next_due_date: string;
+    item_name: string;
+    item_category: string;
+    item_location: string | null;
+  }>(
+    `SELECT t.id, t.item_id, t.title, t.description, t.interval_days,
+            t.warning_days_before, t.next_due_date,
+            i.name AS item_name, i.category AS item_category, i.location AS item_location
+     FROM tasks t
+     JOIN items i ON i.id = t.item_id
+     ORDER BY t.next_due_date ASC`
+  );
+
+  return rows.map((row) => ({
+    id: row.id,
+    itemId: row.item_id,
+    title: row.title,
+    description: row.description,
+    intervalDays: row.interval_days,
+    warningDaysBefore: row.warning_days_before,
+    nextDueDate: row.next_due_date,
+    itemName: row.item_name,
+    itemCategory: row.item_category,
+    itemLocation: row.item_location,
+  }));
 }

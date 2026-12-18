@@ -1,4 +1,4 @@
-import { Task } from '../types/models';
+import { Task, Item } from '../types/models';
 
 const STORAGE_KEY = 'onderhoudslogboek_tasks';
 
@@ -50,4 +50,35 @@ export async function updateTask(
     t.id === id ? { ...t, ...updates } : t
   );
   writeStorage(tasks);
+}
+
+export interface TaskWithItem extends Task {
+  itemName: string;
+  itemCategory: string;
+  itemLocation: string | null;
+}
+
+export async function getAllTasksWithItem(): Promise<TaskWithItem[]> {
+  const tasks = readStorage();
+  let items: Item[] = [];
+  try {
+    const rawItems = localStorage.getItem('onderhoudslogboek_items');
+    items = rawItems ? (JSON.parse(rawItems) as Item[]) : [];
+  } catch {
+    items = [];
+  }
+
+  return tasks
+    .map((task) => {
+      const item = items.find((i) => i.id === task.itemId);
+      if (!item) return null;
+      return {
+        ...task,
+        itemName: item.name,
+        itemCategory: item.category,
+        itemLocation: item.location ?? null,
+      };
+    })
+    .filter((x): x is TaskWithItem => x !== null)
+    .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate));
 }
