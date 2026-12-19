@@ -18,7 +18,6 @@ import {
 } from '../../src/db/taskStockRepository';
 
 import {
-  sendTestNotification,
   syncLocalNotifications,
 } from '../../src/services/notifications';
 
@@ -279,25 +278,6 @@ export default function DashboardScreen() {
             ))}
           </View>
         </View>
-      )}
-
-      {/* Testmelding knop (alleen op Android/iOS) */}
-      {Platform.OS !== 'web' && (
-        <TouchableOpacity
-          style={styles.testNotifBtn}
-          onPress={async () => {
-            const ok = await sendTestNotification();
-            if (!ok) {
-              Alert.alert(
-                'Geen toestemming',
-                'Geef de app toestemming voor meldingen in de Android-instellingen.'
-              );
-            }
-          }}
-        >
-          <Ionicons name="notifications-outline" size={16} color="#2563eb" />
-          <Text style={styles.testNotifText}>Testmelding sturen (2s)</Text>
-        </TouchableOpacity>
       )}
 
       {/* Chronologische takenlijst */}

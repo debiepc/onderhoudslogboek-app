@@ -139,26 +139,3 @@ export async function syncLocalNotifications(
     });
   }
 }
-
-/**
- * Stuurt direct (na 2 seconden) een testmelding om notificaties te verifiëren.
- */
-export async function sendTestNotification(): Promise<boolean> {
-  if (Platform.OS === 'web') return false;
-
-  const granted = await ensureNotificationPermissions();
-  if (!granted) return false;
-
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: '🔔 Testmelding Onderhoudslogboek',
-      body: 'Lokale meldingen voor vervaldatums en tekorten werken!',
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-      seconds: 2
-    },
-  });
-
-  return true;
-}
