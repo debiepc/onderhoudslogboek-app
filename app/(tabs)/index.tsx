@@ -117,15 +117,56 @@ export default function DashboardScreen() {
   }, [enriched]);
 
   // Pre-onderhoud voorraadcheck voor taken die te laat of binnenkort zijn (Story 4.2.1)
-  const urgentShortageTasks = useMemo(
-    () =>
-      enriched.filter(
-        (entry) =>
-          (entry.status.bucket === 'overdue' || entry.status.bucket === 'upcoming') &&
-          entry.shortages.length > 0
-      ),
-    [enriched]
-  );
+// Gecombineerde voorraadcheck over alle aankomende & vervallen taken (Story 4.2.2)
+  const combinedShortages = useMemo(() => {
+    const totals = new Map<
+      number,
+      {
+        stockItemId: number;
+        stockName: string;
+        stockUnit: string;
+        currentQuantity: number;
+        totalRequired: number;
+        taskCount: number;
+        taskLabels: string[];
+      }
+    >();
+
+    for (const entry of enriched) {
+      if (entry.status.bucket !== 'overdue' && entry.status.bucket !== 'upcoming') {
+        continue;
+      }
+      const reqs = requirementsMap[entry.task.id] ?? [];
+      for (const req of reqs) {
+        const existing = totals.get(req.stockItemId);
+        const label = `${entry.task.itemName} (${entry.task.title})`;
+        if (existing) {
+          existing.totalRequired = Number(
+            (existing.totalRequired + req.requiredQuantity).toFixed(2)
+          );
+          existing.taskCount += 1;
+          existing.taskLabels.push(label);
+        } else {
+          totals.set(req.stockItemId, {
+            stockItemId: req.stockItemId,
+            stockName: req.stockName,
+            stockUnit: req.stockUnit,
+            currentQuantity: req.currentQuantity,
+            totalRequired: req.requiredQuantity,
+            taskCount: 1,
+            taskLabels: [label],
+          });
+        }
+      }
+    }
+
+    return Array.from(totals.values())
+      .filter((item) => item.currentQuantity < item.totalRequired)
+      .map((item) => ({
+        ...item,
+        missing: Number((item.totalRequired - item.currentQuantity).toFixed(2)),
+      }));
+  }, [enriched, requirementsMap]);
 
   const filtered = useMemo(() => {
     if (filter === 'all') return enriched;
@@ -177,34 +218,41 @@ export default function DashboardScreen() {
       </View>
 
       {/* Pre-onderhoud voorraadcheck waarschuwingskaart (Story 4.2.1) */}
-      {urgentShortageTasks.length > 0 && (
-        <TouchableOpacity
-          style={styles.warningCard}
-          activeOpacity={0.8}
-          onPress={() => router.push('/(tabs)/stock')}
-        >
-          <View style={styles.warningHeader}>
+      {/* Gecombineerde pre-onderhoud voorraadcheck waarschuwingskaart (Story 4.2.1 & 4.2.2) */}
+      {combinedShortages.length > 0 && (
+        <View style={styles.warningCard}>
+          <TouchableOpacity
+            style={styles.warningHeader}
+            activeOpacity={0.75}
+            onPress={() => router.push('/(tabs)/stock')}
+          >
             <Ionicons name="warning" size={20} color="#dc2626" />
             <Text style={styles.warningTitle}>
-              Voorraadtekort voor {urgentShortageTasks.length} aankomende{' '}
-              {urgentShortageTasks.length === 1 ? 'taak' : 'taken'}
+              {combinedShortages.length === 1
+                ? '1 materiaal komt tekort voor aankomend onderhoud'
+                : `${combinedShortages.length} materialen komen tekort voor aankomend onderhoud`}
             </Text>
             <Ionicons name="chevron-forward" size={18} color="#991b1b" />
-          </View>
+          </TouchableOpacity>
           <View style={styles.warningList}>
-            {urgentShortageTasks.map(({ task, shortages }) => (
-              <Text key={task.id} style={styles.warningItemText}>
-                • <Text style={{ fontWeight: '700' }}>{task.itemName}</Text> ({task.title}):{' '}
-                {shortages
-                  .map(
-                    (s) =>
-                      `${s.stockName} (${s.currentQuantity}/${s.requiredQuantity} ${s.stockUnit})`
-                  )
-                  .join(', ')}
-              </Text>
+            {combinedShortages.map((item) => (
+              <TouchableOpacity
+                key={item.stockItemId}
+                activeOpacity={0.7}
+                onPress={() => router.push(`/stock/${item.stockItemId}`)}
+              >
+                <Text style={styles.warningItemText}>
+                  • <Text style={{ fontWeight: '700' }}>{item.stockName}</Text>:{' '}
+                  {item.currentQuantity}/{item.totalRequired} {item.stockUnit} (
+                  <Text style={{ fontWeight: '700' }}>
+                    {item.missing} {item.stockUnit} tekort
+                  </Text>{' '}
+                  over {item.taskCount} {item.taskCount === 1 ? 'taak' : 'taken'})
+                </Text>
+              </TouchableOpacity>
             ))}
           </View>
-        </TouchableOpacity>
+        </View>
       )}
 
       {/* Chronologische takenlijst */}
