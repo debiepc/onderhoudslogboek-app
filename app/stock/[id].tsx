@@ -23,6 +23,8 @@ import {
   LinkedTaskForStock,
 } from '../../src/db/taskStockRepository';
 import { StockItem } from '../../src/types/models';
+import { theme } from '../../src/theme/theme';
+import { Card, PrimaryButton, StatusBadge } from '../../src/components/ui';
 
 const UNIT_PRESETS = ['stuks', 'liter', 'ml', 'gram', 'set'] as const;
 
@@ -135,34 +137,36 @@ export default function StockDetailScreen() {
         <Stack.Screen options={{ title: stockItem.name }} />
 
         {/* Hoofdkaart voorraadartikel */}
-        <View style={styles.card}>
+        <Card style={styles.card}>
           <View style={styles.headerRow}>
-            <View
-              style={[
-                styles.statusBadge,
-                isOut ? styles.badgeDanger : isLow ? styles.badgeWarning : styles.badgeOk,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.statusText,
-                  isOut ? styles.textDanger : isLow ? styles.textWarning : styles.textOk,
-                ]}
-              >
-                {isOut
+            <StatusBadge
+              label={
+                isOut
                   ? 'Op (0)'
                   : isLow
                   ? `Bijbestellen (min. ${stockItem.minimumQuantity})`
-                  : `Op voorraad (min. ${stockItem.minimumQuantity})`}
-              </Text>
-            </View>
+                  : `Op voorraad (min. ${stockItem.minimumQuantity})`
+              }
+              variant={isOut ? 'danger' : isLow ? 'warning' : 'ok'}
+            />
 
             <View style={styles.iconActions}>
-              <TouchableOpacity onPress={() => setEditing((prev) => !prev)} style={styles.iconBtn}>
-                <Ionicons name={editing ? 'close' : 'create-outline'} size={22} color="#2563eb" />
+              <TouchableOpacity
+                onPress={() => setEditing((prev) => !prev)}
+                style={styles.iconBtn}
+              >
+                <Ionicons
+                  name={editing ? 'close' : 'create-outline'}
+                  size={22}
+                  color={theme.colors.primary}
+                />
               </TouchableOpacity>
               <TouchableOpacity onPress={handleDelete} style={styles.iconBtn}>
-                <Ionicons name="trash-outline" size={22} color="#ef4444" />
+                <Ionicons
+                  name="trash-outline"
+                  size={22}
+                  color={theme.colors.statusDanger}
+                />
               </TouchableOpacity>
             </View>
           </View>
@@ -170,7 +174,12 @@ export default function StockDetailScreen() {
           {editing ? (
             <View style={styles.editForm}>
               <Text style={styles.label}>Naam *</Text>
-              <TextInput style={styles.input} value={name} onChangeText={setName} />
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholderTextColor={theme.colors.textMuted}
+              />
 
               <Text style={styles.label}>Eenheid</Text>
               <View style={styles.unitRow}>
@@ -180,7 +189,12 @@ export default function StockDetailScreen() {
                     onPress={() => setUnit(u)}
                     style={[styles.unitChip, unit === u && styles.unitChipActive]}
                   >
-                    <Text style={[styles.unitText, unit === u && styles.unitTextActive]}>
+                    <Text
+                      style={[
+                        styles.unitText,
+                        unit === u && styles.unitTextActive,
+                      ]}
+                    >
                       {u}
                     </Text>
                   </TouchableOpacity>
@@ -209,39 +223,54 @@ export default function StockDetailScreen() {
               </View>
 
               <Text style={styles.label}>Notities</Text>
-              <TextInput style={styles.input} value={notes} onChangeText={setNotes} />
+              <TextInput
+                style={styles.input}
+                value={notes}
+                onChangeText={setNotes}
+                placeholderTextColor={theme.colors.textMuted}
+              />
 
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSave}>
-                <Text style={styles.saveBtnText}>Wijzigingen opslaan</Text>
-              </TouchableOpacity>
+              <PrimaryButton
+                title="Wijzigingen opslaan"
+                onPress={handleSave}
+                style={{ marginTop: theme.spacing.xs }}
+              />
             </View>
           ) : (
             <>
               <Text style={styles.title}>{stockItem.name}</Text>
-              {stockItem.notes ? <Text style={styles.notes}>{stockItem.notes}</Text> : null}
+              {stockItem.notes ? (
+                <Text style={styles.notes}>{stockItem.notes}</Text>
+              ) : null}
 
               <View style={styles.qtyControlRow}>
                 <Text style={styles.qtyLabel}>Huidige voorraad:</Text>
                 <View style={styles.stepper}>
                   <TouchableOpacity
-                    style={[styles.stepBtn, stockItem.currentQuantity <= 0 && { opacity: 0.4 }]}
+                    style={[
+                      styles.stepBtn,
+                      stockItem.currentQuantity <= 0 && { opacity: 0.4 },
+                    ]}
                     disabled={stockItem.currentQuantity <= 0}
                     onPress={() => handleAdjust(-1)}
                   >
-                    <Ionicons name="remove" size={18} color="#0f172a" />
+                    <Ionicons name="remove" size={18} color={theme.colors.text} />
                   </TouchableOpacity>
                   <View style={styles.qtyBox}>
                     <Text style={styles.qtyValue}>{stockItem.currentQuantity}</Text>
                     <Text style={styles.qtyUnit}>{stockItem.unit}</Text>
                   </View>
-                  <TouchableOpacity style={styles.stepBtn} onPress={() => handleAdjust(1)}>
-                    <Ionicons name="add" size={18} color="#0f172a" />
+                  <TouchableOpacity
+                    style={styles.stepBtn}
+                    onPress={() => handleAdjust(1)}
+                  >
+                    <Ionicons name="add" size={18} color={theme.colors.text} />
                   </TouchableOpacity>
                 </View>
               </View>
             </>
           )}
-        </View>
+        </Card>
 
         {/* Sectie: Gekoppelde items en onderhoudstaken (Story 3.1.3) */}
         <View style={styles.sectionHeader}>
@@ -257,7 +286,11 @@ export default function StockDetailScreen() {
 
         {linkedTasks.length === 0 ? (
           <View style={styles.placeholderBox}>
-            <Ionicons name="link-outline" size={32} color="#94a3b8" />
+            <Ionicons
+              name="link-outline"
+              size={32}
+              color={theme.colors.textMuted}
+            />
             <Text style={styles.placeholderText}>
               Dit artikel is nog niet gekoppeld aan een onderhoudstaak. Open een item onder 'Items' om een taak te koppelen.
             </Text>
@@ -267,36 +300,41 @@ export default function StockDetailScreen() {
             {linkedTasks.map((link) => (
               <TouchableOpacity
                 key={link.requirementId}
-                style={styles.linkCard}
                 activeOpacity={0.7}
                 onPress={() => router.push(`/item/${link.itemId}`)}
               >
-                <View style={styles.linkTopRow}>
-                  <View style={styles.catBadge}>
-                    <Text style={styles.catBadgeText}>{link.itemCategory}</Text>
+                <Card style={styles.linkCard}>
+                  <View style={styles.linkTopRow}>
+                    <StatusBadge label={link.itemCategory} variant="primary" />
+                    <View style={styles.reqBadge}>
+                      <Text style={styles.reqBadgeText}>
+                        Nodig: {link.requiredQuantity} {stockItem.unit}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={styles.reqBadge}>
-                    <Text style={styles.reqBadgeText}>
-                      Nodig: {link.requiredQuantity} {stockItem.unit}
+
+                  <Text style={styles.linkItemName}>{link.itemName}</Text>
+                  <Text style={styles.linkTaskTitle}>Taak: {link.taskTitle}</Text>
+
+                  <View style={styles.linkFooter}>
+                    <Ionicons
+                      name="calendar-outline"
+                      size={14}
+                      color={theme.colors.textMuted}
+                    />
+                    <Text style={styles.metaText}>
+                      Gepland: {link.nextDueDate}
                     </Text>
+                    <Text style={styles.metaDot}>•</Text>
+                    <Text style={styles.metaText}>Elke {link.intervalDays}d</Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={theme.colors.textMuted}
+                      style={{ marginLeft: 'auto' }}
+                    />
                   </View>
-                </View>
-
-                <Text style={styles.linkItemName}>{link.itemName}</Text>
-                <Text style={styles.linkTaskTitle}>Taak: {link.taskTitle}</Text>
-
-                <View style={styles.linkFooter}>
-                  <Ionicons name="calendar-outline" size={14} color="#64748b" />
-                  <Text style={styles.metaText}>Gepland: {link.nextDueDate}</Text>
-                  <Text style={styles.metaDot}>•</Text>
-                  <Text style={styles.metaText}>Elke {link.intervalDays}d</Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={16}
-                    color="#94a3b8"
-                    style={{ marginLeft: 'auto' }}
-                  />
-                </View>
+                </Card>
               </TouchableOpacity>
             ))}
           </View>
@@ -307,129 +345,155 @@ export default function StockDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  content: { padding: 14, gap: 14, paddingBottom: 32 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyText: { color: '#64748b', fontSize: 15 },
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    gap: 8,
+  container: { flex: 1, backgroundColor: theme.colors.background },
+  content: { padding: theme.spacing.md, gap: 14, paddingBottom: 32 },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: theme.colors.background,
   },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeOk: { backgroundColor: '#f0fdf4' },
-  badgeWarning: { backgroundColor: '#fffbeb' },
-  badgeDanger: { backgroundColor: '#fef2f2' },
-  statusText: { fontSize: 12, fontWeight: '700' },
-  textOk: { color: '#15803d' },
-  textWarning: { color: '#d97706' },
-  textDanger: { color: '#dc2626' },
+  emptyText: { color: theme.colors.textMuted, fontSize: 15 },
+  card: {
+    gap: theme.spacing.sm,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
   iconActions: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   iconBtn: { padding: 4 },
-  title: { fontSize: 22, fontWeight: '700', color: '#0f172a' },
-  notes: { fontSize: 14, color: '#475569' },
+  title: { fontSize: 22, fontWeight: '700', color: theme.colors.text },
+  notes: { fontSize: 14, color: theme.colors.textMuted },
   qtyControlRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: theme.spacing.sm,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: theme.colors.surfaceMuted,
   },
-  qtyLabel: { fontSize: 15, fontWeight: '600', color: '#334155' },
+  qtyLabel: { fontSize: 15, fontWeight: '600', color: theme.colors.text },
   stepper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderRadius: 10,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: theme.colors.border,
     padding: 4,
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   stepBtn: {
     width: 34,
     height: 34,
-    borderRadius: 8,
-    backgroundColor: '#ffffff',
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surface,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: theme.colors.border,
     alignItems: 'center',
     justifyContent: 'center',
   },
   qtyBox: { alignItems: 'center', minWidth: 50 },
-  qtyValue: { fontSize: 17, fontWeight: '700', color: '#0f172a' },
-  qtyUnit: { fontSize: 11, color: '#64748b' },
-  editForm: { gap: 8, marginTop: 4 },
-  label: { fontSize: 13, fontWeight: '600', color: '#334155', marginTop: 2 },
+  qtyValue: { fontSize: 17, fontWeight: '700', color: theme.colors.text },
+  qtyUnit: { fontSize: 11, color: theme.colors.textMuted },
+  editForm: { gap: theme.spacing.sm, marginTop: 4 },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.text,
+    marginTop: 2,
+  },
   input: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
     padding: 10,
     fontSize: 15,
-    color: '#0f172a',
+    color: theme.colors.text,
+    backgroundColor: theme.colors.surface,
   },
   unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   unitChip: {
     paddingHorizontal: 10,
     paddingVertical: 6,
-    borderRadius: 8,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
   },
-  unitChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  unitText: { fontSize: 13, color: '#334155' },
-  unitTextActive: { color: '#ffffff', fontWeight: '600' },
+  unitChipActive: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  unitText: { fontSize: 13, color: theme.colors.text },
+  unitTextActive: { color: theme.colors.textInverse, fontWeight: '600' },
   twoColRow: { flexDirection: 'row', gap: 10 },
-  saveBtn: {
-    backgroundColor: '#2563eb',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 6,
-  },
-  saveBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 15 },
   sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: 4,
   },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a' },
-  totalHint: { fontSize: 13, fontWeight: '600', color: '#2563eb' },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.text },
+  totalHint: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.primary,
+  },
   placeholderBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: theme.colors.border,
     borderStyle: 'dashed',
-    gap: 8,
+    gap: theme.spacing.sm,
   },
-  placeholderText: { color: '#64748b', textAlign: 'center', fontSize: 14 },
+  placeholderText: {
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    fontSize: 14,
+  },
   linkCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
     gap: 5,
   },
-  linkTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  catBadge: { backgroundColor: '#eff6ff', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  catBadgeText: { color: '#1d4ed8', fontSize: 11, fontWeight: '600' },
-  reqBadge: { backgroundColor: '#f1f5f9', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  reqBadgeText: { color: '#0f172a', fontSize: 12, fontWeight: '700' },
-  linkItemName: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginTop: 2 },
-  linkTaskTitle: { fontSize: 14, color: '#334155', fontWeight: '500' },
-  linkFooter: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 4 },
-  metaText: { fontSize: 12, color: '#64748b' },
-  metaDot: { color: '#cbd5e1', marginHorizontal: 2 },
+  linkTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  reqBadge: {
+    backgroundColor: theme.colors.surfaceMuted,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  reqBadgeText: {
+    color: theme.colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  linkItemName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginTop: 2,
+  },
+  linkTaskTitle: {
+    fontSize: 14,
+    color: theme.colors.textMuted,
+    fontWeight: '500',
+  },
+  linkFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 4,
+  },
+  metaText: { fontSize: 12, color: theme.colors.textMuted },
+  metaDot: { color: theme.colors.border, marginHorizontal: 2 },
 });

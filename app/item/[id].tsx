@@ -29,6 +29,8 @@ import {
 } from '../../src/db/taskStockRepository';
 import { Item, StockItem, Task } from '../../src/types/models';
 import { createMaintenanceLog } from '../../src/db/maintenanceLogRepository';
+import { theme } from '../../src/theme/theme';
+import { Card, PrimaryButton, StatusBadge } from '../../src/components/ui';
 
 const CATEGORIES = ['Woning', 'Tuin', 'Voertuig', 'Overig'] as const;
 const INTERVAL_PRESETS = [
@@ -44,22 +46,25 @@ function getDefaultDueDate(daysFromNow: number): string {
   return date.toISOString().split('T')[0];
 }
 
-function getTaskStatus(task: Task): { label: string; color: string; bg: string } {
+function getTaskStatus(task: Task): {
+  label: string;
+  variant: 'danger' | 'warning' | 'ok';
+} {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const due = new Date(task.nextDueDate + 'T00:00:00');
   const diffDays = Math.ceil((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
   if (diffDays < 0) {
-    return { label: `${Math.abs(diffDays)}d te laat`, color: '#dc2626', bg: '#fef2f2' };
+    return { label: `${Math.abs(diffDays)}d te laat`, variant: 'danger' };
   }
   if (diffDays === 0) {
-    return { label: 'Vandaag gepland', color: '#d97706', bg: '#fffbeb' };
+    return { label: 'Vandaag gepland', variant: 'warning' };
   }
   if (diffDays <= task.warningDaysBefore) {
-    return { label: `Over ${diffDays} dagen`, color: '#d97706', bg: '#fffbeb' };
+    return { label: `Over ${diffDays} dagen`, variant: 'warning' };
   }
-  return { label: `Over ${diffDays} dagen`, color: '#15803d', bg: '#f0fdf4' };
+  return { label: `Over ${diffDays} dagen`, variant: 'ok' };
 }
 
 export default function ItemDetailScreen() {
@@ -355,17 +360,23 @@ export default function ItemDetailScreen() {
         <Stack.Screen options={{ title: item.name }} />
 
         {/* Item Eigenschappen Kaart */}
-        <View style={styles.card}>
+        <Card>
           <View style={styles.headerRow}>
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{item.category}</Text>
-            </View>
+            <StatusBadge label={item.category} variant="primary" />
             <View style={styles.iconActions}>
               <TouchableOpacity onPress={() => setEditing((prev) => !prev)} style={styles.iconBtn}>
-                <Ionicons name={editing ? 'close' : 'create-outline'} size={22} color="#2563eb" />
+                <Ionicons
+                  name={editing ? 'close' : 'create-outline'}
+                  size={22}
+                  color={theme.colors.primary}
+                />
               </TouchableOpacity>
               <TouchableOpacity onPress={handleDeleteItem} style={styles.iconBtn}>
-                <Ionicons name="trash-outline" size={22} color="#ef4444" />
+                <Ionicons
+                  name="trash-outline"
+                  size={22}
+                  color={theme.colors.statusDanger}
+                />
               </TouchableOpacity>
             </View>
           </View>
@@ -373,7 +384,12 @@ export default function ItemDetailScreen() {
           {editing ? (
             <View style={styles.editForm}>
               <Text style={styles.label}>Naam *</Text>
-              <TextInput style={styles.input} value={name} onChangeText={setName} />
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholderTextColor={theme.colors.textMuted}
+              />
 
               <Text style={styles.label}>Categorie</Text>
               <View style={styles.catRow}>
@@ -391,7 +407,12 @@ export default function ItemDetailScreen() {
               </View>
 
               <Text style={styles.label}>Locatie</Text>
-              <TextInput style={styles.input} value={location} onChangeText={setLocation} />
+              <TextInput
+                style={styles.input}
+                value={location}
+                onChangeText={setLocation}
+                placeholderTextColor={theme.colors.textMuted}
+              />
 
               <Text style={styles.label}>Notities</Text>
               <TextInput
@@ -399,25 +420,32 @@ export default function ItemDetailScreen() {
                 value={notes}
                 onChangeText={setNotes}
                 multiline
+                placeholderTextColor={theme.colors.textMuted}
               />
 
-              <TouchableOpacity style={styles.saveBtn} onPress={handleSaveItem}>
-                <Text style={styles.saveBtnText}>Wijzigingen opslaan</Text>
-              </TouchableOpacity>
+              <PrimaryButton
+                title="Wijzigingen opslaan"
+                onPress={handleSaveItem}
+                style={{ marginTop: theme.spacing.sm }}
+              />
             </View>
           ) : (
             <>
               <Text style={styles.title}>{item.name}</Text>
               {item.location ? (
                 <View style={styles.metaRow}>
-                  <Ionicons name="location-outline" size={16} color="#64748b" />
+                  <Ionicons
+                    name="location-outline"
+                    size={16}
+                    color={theme.colors.textMuted}
+                  />
                   <Text style={styles.metaText}>{item.location}</Text>
                 </View>
               ) : null}
               {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
             </>
           )}
-        </View>
+        </Card>
 
         {/* Onderhoudstaken Sectie */}
         <View style={styles.sectionHeader}>
@@ -426,7 +454,7 @@ export default function ItemDetailScreen() {
             <Ionicons
               name={taskFormOpen && editingTaskId === null ? 'close' : 'add'}
               size={18}
-              color="#ffffff"
+              color={theme.colors.textInverse}
             />
             <Text style={styles.smallAddBtnText}>
               {taskFormOpen && editingTaskId === null ? 'Sluiten' : 'Nieuwe taak'}
@@ -436,14 +464,14 @@ export default function ItemDetailScreen() {
 
         {/* Formulier nieuwe of te bewerken taak */}
         {taskFormOpen && (
-          <View style={styles.formCard}>
+          <Card style={styles.formCard}>
             <View style={styles.formHeaderRow}>
               <Text style={styles.formTitle}>
                 {editingTaskId !== null ? 'Taak bewerken' : 'Periodieke taak toevoegen'}
               </Text>
               {editingTaskId !== null && (
                 <TouchableOpacity onPress={resetTaskForm}>
-                  <Ionicons name="close" size={20} color="#64748b" />
+                  <Ionicons name="close" size={20} color={theme.colors.textMuted} />
                 </TouchableOpacity>
               )}
             </View>
@@ -452,6 +480,7 @@ export default function ItemDetailScreen() {
             <TextInput
               style={styles.input}
               placeholder="Bijv. Filters vervangen, Olie verversen"
+              placeholderTextColor={theme.colors.textMuted}
               value={taskTitle}
               onChangeText={setTaskTitle}
             />
@@ -507,23 +536,28 @@ export default function ItemDetailScreen() {
             <TextInput
               style={[styles.input, styles.textArea]}
               placeholder="Bijv. Eerst stroom uitschakelen, stofzuigen..."
+              placeholderTextColor={theme.colors.textMuted}
               value={taskDescription}
               onChangeText={setTaskDescription}
               multiline
             />
 
-            <TouchableOpacity style={styles.saveBtn} onPress={handleSaveTask}>
-              <Text style={styles.saveBtnText}>
-                {editingTaskId !== null ? 'Wijzigingen opslaan' : 'Taak opslaan'}
-              </Text>
-            </TouchableOpacity>
-          </View>
+            <PrimaryButton
+              title={editingTaskId !== null ? 'Wijzigingen opslaan' : 'Taak opslaan'}
+              onPress={handleSaveTask}
+              style={{ marginTop: theme.spacing.sm }}
+            />
+          </Card>
         )}
 
         {/* Lijst van gekoppelde taken */}
         {tasks.length === 0 ? (
           <View style={styles.placeholderBox}>
-            <Ionicons name="calendar-outline" size={32} color="#94a3b8" />
+            <Ionicons
+              name="calendar-outline"
+              size={32}
+              color={theme.colors.textMuted}
+            />
             <Text style={styles.placeholderText}>
               Nog geen onderhoudstaken gekoppeld aan {item.name}. Klik op '+ Nieuwe taak'.
             </Text>
@@ -536,19 +570,23 @@ export default function ItemDetailScreen() {
               const isLinking = linkingTaskId === task.id;
 
               return (
-                <View key={task.id} style={styles.taskCard}>
+                <Card key={task.id} style={styles.taskCard}>
                   <View style={styles.taskTopRow}>
-                    <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
-                      <Text style={[styles.statusText, { color: status.color }]}>
-                        {status.label}
-                      </Text>
-                    </View>
+                    <StatusBadge label={status.label} variant={status.variant} />
                     <View style={styles.iconActions}>
                       <TouchableOpacity onPress={() => openEditTaskForm(task)}>
-                        <Ionicons name="create-outline" size={19} color="#2563eb" />
+                        <Ionicons
+                          name="create-outline"
+                          size={19}
+                          color={theme.colors.primary}
+                        />
                       </TouchableOpacity>
                       <TouchableOpacity onPress={() => handleDeleteTask(task)}>
-                        <Ionicons name="trash-outline" size={19} color="#ef4444" />
+                        <Ionicons
+                          name="trash-outline"
+                          size={19}
+                          color={theme.colors.statusDanger}
+                        />
                       </TouchableOpacity>
                     </View>
                   </View>
@@ -556,10 +594,18 @@ export default function ItemDetailScreen() {
                   <Text style={styles.taskTitle}>{task.title}</Text>
 
                   <View style={styles.taskMetaRow}>
-                    <Ionicons name="calendar-outline" size={14} color="#64748b" />
+                    <Ionicons
+                      name="calendar-outline"
+                      size={14}
+                      color={theme.colors.textMuted}
+                    />
                     <Text style={styles.metaText}>Gepland: {task.nextDueDate}</Text>
                     <Text style={styles.metaDot}>•</Text>
-                    <Ionicons name="repeat-outline" size={14} color="#64748b" />
+                    <Ionicons
+                      name="repeat-outline"
+                      size={14}
+                      color={theme.colors.textMuted}
+                    />
                     <Text style={styles.metaText}>Elke {task.intervalDays}d</Text>
                   </View>
 
@@ -568,10 +614,14 @@ export default function ItemDetailScreen() {
                   ) : null}
 
                   <TouchableOpacity
-                  style={styles.completeBtn}
-                  onPress={() => handleCompleteTask(task)}
+                    style={styles.completeBtn}
+                    onPress={() => handleCompleteTask(task)}
                   >
-                    <Ionicons name="checkmark-done-outline" size={18} color="#ffffff" />
+                    <Ionicons
+                      name="checkmark-done-outline"
+                      size={18}
+                      color={theme.colors.textInverse}
+                    />
                     <Text style={styles.completeBtnText}>Markeer als uitgevoerd</Text>
                   </TouchableOpacity>
 
@@ -588,7 +638,7 @@ export default function ItemDetailScreen() {
                         <Ionicons
                           name={isLinking ? 'close' : 'cube-outline'}
                           size={15}
-                          color="#2563eb"
+                          color={theme.colors.primary}
                         />
                         <Text style={styles.linkStockBtnText}>
                           {isLinking ? 'Sluiten' : '+ Voorraad koppelen'}
@@ -596,37 +646,55 @@ export default function ItemDetailScreen() {
                       </TouchableOpacity>
                     </View>
 
-                  {taskReqs.map((req) => {
-                    const enough = req.currentQuantity >= req.requiredQuantity;
-                    return (
-                      <View key={req.id} style={styles.reqRow}>
-                        <TouchableOpacity
-                          style={styles.reqLinkArea}
-                          activeOpacity={0.7}
-                          onPress={() => router.push(`/stock/${req.stockItemId}`)}
-                        >
-                          <Ionicons
-                            name={enough ? 'checkmark-circle' : 'alert-circle'}
-                            size={16}
-                            color={enough ? '#15803d' : '#dc2626'}
-                          />
-                          <Text style={styles.reqText}>
-                            <Text style={{ fontWeight: '600' }}>
-                              {req.requiredQuantity} {req.stockUnit}
-                            </Text>{' '}
-                            {req.stockName}{' '}
-                            <Text style={{ color: enough ? '#64748b' : '#dc2626' }}>
-                              (voorraad: {req.currentQuantity})
+                    {taskReqs.map((req) => {
+                      const enough = req.currentQuantity >= req.requiredQuantity;
+                      return (
+                        <View key={req.id} style={styles.reqRow}>
+                          <TouchableOpacity
+                            style={styles.reqLinkArea}
+                            activeOpacity={0.7}
+                            onPress={() => router.push(`/stock/${req.stockItemId}`)}
+                          >
+                            <Ionicons
+                              name={enough ? 'checkmark-circle' : 'alert-circle'}
+                              size={16}
+                              color={
+                                enough
+                                  ? theme.colors.statusOk
+                                  : theme.colors.statusDanger
+                              }
+                            />
+                            <Text style={styles.reqText}>
+                              <Text style={{ fontWeight: '600' }}>
+                                {req.requiredQuantity} {req.stockUnit}
+                              </Text>{' '}
+                              {req.stockName}{' '}
+                              <Text
+                                style={{
+                                  color: enough
+                                    ? theme.colors.textMuted
+                                    : theme.colors.statusDanger,
+                                }}
+                              >
+                                (voorraad: {req.currentQuantity})
+                              </Text>
                             </Text>
-                          </Text>
-                          <Ionicons name="chevron-forward" size={16} color="#94a3b8" />
-                        </TouchableOpacity>
-                        <TouchableOpacity onPress={() => handleRemoveRequirement(req.id)}>
-                          <Ionicons name="close-circle-outline" size={18} color="#94a3b8" />
-                        </TouchableOpacity>
-                      </View>
-                    );
-                  })}
+                            <Ionicons
+                              name="chevron-forward"
+                              size={16}
+                              color={theme.colors.textMuted}
+                            />
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => handleRemoveRequirement(req.id)}>
+                            <Ionicons
+                              name="close-circle-outline"
+                              size={18}
+                              color={theme.colors.textMuted}
+                            />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
 
                     {/* Inline formulier om voorraadartikel te koppelen */}
                     {isLinking && (
@@ -682,7 +750,7 @@ export default function ItemDetailScreen() {
                       </View>
                     )}
                   </View>
-                </View>
+                </Card>
               );
             })}
           </View>
@@ -693,151 +761,218 @@ export default function ItemDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
-  content: { padding: 14, gap: 14, paddingBottom: 32 },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  emptyText: { color: '#64748b', fontSize: 15 },
-  card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
+  container: { flex: 1, backgroundColor: theme.colors.background },
+  content: { padding: theme.spacing.md, gap: 14, paddingBottom: 32 },
+  center: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: theme.colors.background,
   },
-  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  badge: { backgroundColor: '#eff6ff', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6 },
-  badgeText: { color: '#1d4ed8', fontSize: 12, fontWeight: '600' },
+  emptyText: { color: theme.colors.textMuted, fontSize: 15 },
+  headerRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: theme.spacing.sm,
+  },
   iconActions: { flexDirection: 'row', gap: 12, alignItems: 'center' },
   iconBtn: { padding: 4 },
-  title: { fontSize: 22, fontWeight: '700', color: '#0f172a', marginBottom: 6 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
-  metaText: { fontSize: 13, color: '#64748b' },
-  metaDot: { color: '#cbd5e1', marginHorizontal: 2 },
-  notes: { fontSize: 14, color: '#334155', marginTop: 8, paddingTop: 10, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
-  editForm: { gap: 8, marginTop: 6 },
-  formCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    gap: 8,
+  title: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginBottom: 6,
   },
-  formHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  formTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  label: { fontSize: 13, fontWeight: '600', color: '#334155', marginTop: 4 },
-  input: { borderWidth: 1, borderColor: '#cbd5e1', borderRadius: 8, padding: 10, fontSize: 15, color: '#0f172a' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
+  metaText: { fontSize: 13, color: theme.colors.textMuted },
+  metaDot: { color: theme.colors.border, marginHorizontal: 2 },
+  notes: {
+    fontSize: 14,
+    color: theme.colors.text,
+    marginTop: theme.spacing.sm,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.surfaceMuted,
+  },
+  editForm: { gap: theme.spacing.sm, marginTop: 6 },
+  formCard: {
+    borderColor: theme.colors.border,
+    gap: theme.spacing.sm,
+  },
+  formHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  formTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.text,
+    marginTop: 4,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
+    padding: 10,
+    fontSize: 15,
+    color: theme.colors.text,
+    backgroundColor: theme.colors.surface,
+  },
   textArea: { minHeight: 64, textAlignVertical: 'top' },
   twoColRow: { flexDirection: 'row', gap: 10 },
   catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  catChip: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
-  catChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  catText: { fontSize: 12, color: '#334155' },
-  catTextActive: { color: '#ffffff', fontWeight: '600' },
-  saveBtn: { backgroundColor: '#2563eb', padding: 12, borderRadius: 8, alignItems: 'center', marginTop: 8 },
-  saveBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 15 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
-  sectionTitle: { fontSize: 18, fontWeight: '700', color: '#0f172a' },
+  catChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+  },
+  catChipActive: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  catText: { fontSize: 12, color: theme.colors.text },
+  catTextActive: { color: theme.colors.textInverse, fontWeight: '600' },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 4,
+  },
+  sectionTitle: { fontSize: 18, fontWeight: '700', color: theme.colors.text },
   smallAddBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#2563eb',
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: 8,
+    borderRadius: theme.radius.sm,
     gap: 4,
   },
-  smallAddBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 13 },
+  smallAddBtnText: {
+    color: theme.colors.textInverse,
+    fontWeight: '600',
+    fontSize: 13,
+  },
   placeholderBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
     padding: 24,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: theme.colors.border,
     borderStyle: 'dashed',
-    gap: 8,
+    gap: theme.spacing.sm,
   },
-  placeholderText: { color: '#64748b', textAlign: 'center', fontSize: 14 },
+  placeholderText: {
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    fontSize: 14,
+  },
   taskCard: {
-    backgroundColor: '#ffffff',
-    borderRadius: 10,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
     gap: 6,
   },
-  taskTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  statusText: { fontSize: 12, fontWeight: '700' },
-  taskTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
+  taskTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  taskTitle: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
   taskMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  taskDesc: { fontSize: 13, color: '#475569', marginTop: 4, paddingTop: 6, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  taskDesc: {
+    fontSize: 13,
+    color: theme.colors.textMuted,
+    marginTop: 4,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.surfaceMuted,
+  },
   reqSection: {
     marginTop: 6,
-    paddingTop: 8,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: theme.colors.surfaceMuted,
     gap: 6,
   },
-  reqHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  reqSectionTitle: { fontSize: 12, fontWeight: '700', color: '#475569' },
-  linkStockBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 2 },
-  linkStockBtnText: { fontSize: 12, fontWeight: '600', color: '#2563eb' },
+  reqHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  reqSectionTitle: { fontSize: 12, fontWeight: '700', color: theme.colors.textMuted },
+  linkStockBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 2,
+  },
+  linkStockBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: theme.colors.primary,
+  },
   reqRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: '#f8fafc',
-    paddingHorizontal: 8,
+    backgroundColor: theme.colors.surfaceMuted,
+    paddingHorizontal: theme.spacing.sm,
     paddingVertical: 6,
-    borderRadius: 6,
+    borderRadius: theme.radius.sm,
   },
-  reqText: { flex: 1, fontSize: 13, color: '#1e293b' },
+  reqText: { flex: 1, fontSize: 13, color: theme.colors.text },
   linkFormBox: {
-    backgroundColor: '#f8fafc',
+    backgroundColor: theme.colors.surfaceMuted,
     padding: 10,
-    borderRadius: 8,
+    borderRadius: theme.radius.sm,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    gap: 8,
+    borderColor: theme.colors.border,
+    gap: theme.spacing.sm,
     marginTop: 4,
   },
-  miniLabel: { fontSize: 12, fontWeight: '600', color: '#334155' },
-  linkQtyRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  miniLabel: { fontSize: 12, fontWeight: '600', color: theme.colors.text },
+  linkQtyRow: { flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.sm },
   miniInput: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 10,
     paddingVertical: 7,
     fontSize: 14,
-    backgroundColor: '#ffffff',
-    color: '#0f172a',
+    backgroundColor: theme.colors.surface,
+    color: theme.colors.text,
     marginTop: 4,
   },
   confirmLinkBtn: {
-    backgroundColor: '#2563eb',
+    backgroundColor: theme.colors.primary,
     paddingHorizontal: 14,
     paddingVertical: 9,
-    borderRadius: 8,
+    borderRadius: theme.radius.sm,
   },
-  confirmLinkBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 13 },
-  noStockWarning: { fontSize: 12, color: '#64748b' },
-
+  confirmLinkBtnText: {
+    color: theme.colors.textInverse,
+    fontWeight: '600',
+    fontSize: 13,
+  },
+  noStockWarning: { fontSize: 12, color: theme.colors.textMuted },
   completeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#16a34a',
+    backgroundColor: theme.colors.primary,
     paddingVertical: 9,
     paddingHorizontal: 12,
-    borderRadius: 8,
+    borderRadius: theme.radius.sm,
     gap: 6,
     marginTop: 6,
   },
   completeBtnText: {
-    color: '#ffffff',
+    color: theme.colors.textInverse,
     fontWeight: '600',
     fontSize: 14,
   },

@@ -14,9 +14,9 @@ export default function TabLayout() {
           borderTopColor: theme.colors.border,
         },
         headerStyle: {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: theme.colors.primary,
         },
-        headerTintColor: theme.colors.text,
+        headerTintColor: theme.colors.textInverse,
         headerTitleStyle: {
           fontWeight: '700',
         },
@@ -28,7 +28,11 @@ export default function TabLayout() {
         options={{
           title: 'Overzicht',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={color as string} />
+            <Ionicons
+              name={focused ? 'home' : 'home-outline'}
+              size={24}
+              color={color as string}
+            />
           ),
         }}
       />
@@ -37,7 +41,11 @@ export default function TabLayout() {
         options={{
           title: 'Items',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'construct' : 'construct-outline'} size={24} color={color as string} />
+            <Ionicons
+              name={focused ? 'construct' : 'construct-outline'}
+              size={24}
+              color={color as string}
+            />
           ),
         }}
       />
@@ -46,7 +54,11 @@ export default function TabLayout() {
         options={{
           title: 'Voorraad',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'cube' : 'cube-outline'} size={24} color={color as string} />
+            <Ionicons
+              name={focused ? 'cube' : 'cube-outline'}
+              size={24}
+              color={color as string}
+            />
           ),
         }}
       />
