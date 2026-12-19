@@ -1,8 +1,9 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -19,24 +20,25 @@ import {
 } from '../../src/db/stockRepository';
 import { StockItem } from '../../src/types/models';
 
-const UNIT_PRESETS = ['stuks', 'liter', 'ml', 'gram', 'set'] as const;
+type StockFilter = 'all' | 'low';
 
 export default function StockScreen() {
-  const [stockItems, setStockItems] = useState<StockItem[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [formOpen, setFormOpen] = useState(false);
   const router = useRouter();
+  const [items, setItems] = useState<StockItem[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filter, setFilter] = useState<StockFilter>('all');
+  const [formOpen, setFormOpen] = useState(false);
 
-  // Nieuw voorraadartikel velden
+  // Formuliervelden
   const [name, setName] = useState('');
   const [unit, setUnit] = useState('stuks');
-  const [currentQty, setCurrentQty] = useState('1');
+  const [currentQty, setCurrentQty] = useState('0');
   const [minQty, setMinQty] = useState('1');
   const [notes, setNotes] = useState('');
 
   const loadStock = useCallback(async () => {
     const data = await getAllStockItems();
-    setStockItems(data);
+    setItems(data);
   }, []);
 
   useFocusEffect(
@@ -45,31 +47,57 @@ export default function StockScreen() {
     }, [loadStock])
   );
 
+  const lowStockCount = useMemo(
+    () => items.filter((item) => item.currentQuantity <= item.minimumQuantity).length,
+    [items]
+  );
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter((item) => {
+      if (filter === 'low' && item.currentQuantity > item.minimumQuantity) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.unit.toLowerCase().includes(q) ||
+        (item.notes && item.notes.toLowerCase().includes(q))
+      );
+    });
+  }, [items, searchQuery, filter]);
+
+  const resetForm = () => {
+    setName('');
+    setUnit('stuks');
+    setCurrentQty('0');
+    setMinQty('1');
+    setNotes('');
+    setFormOpen(false);
+  };
+
   const handleCreate = async () => {
     const trimmedName = name.trim();
-    const parsedCurrent = parseFloat(currentQty.replace(',', '.'));
-    const parsedMin = parseFloat(minQty.replace(',', '.'));
-
-    if (!trimmedName || Number.isNaN(parsedCurrent) || Number.isNaN(parsedMin)) {
-      const msg = 'Vul een artikelnaam en geldige aantallen in.';
-      Platform.OS === 'web' ? window.alert(msg) : Alert.alert('Ongeldige invoer', msg);
+    if (!trimmedName) {
+      const msg = 'Vul een naam in voor het voorraadartikel.';
+      Platform.OS === 'web'
+        ? window.alert(msg)
+        : Alert.alert('Ongeldige invoer', msg);
       return;
     }
+
+    const parsedCurrent = Number(currentQty.replace(',', '.'));
+    const parsedMin = Number(minQty.replace(',', '.'));
 
     await createStockItem({
       name: trimmedName,
       unit: unit.trim() || 'stuks',
-      currentQuantity: Math.max(0, parsedCurrent),
-      minimumQuantity: Math.max(0, parsedMin),
+      currentQuantity: Number.isFinite(parsedCurrent) ? Math.max(0, parsedCurrent) : 0,
+      minimumQuantity: Number.isFinite(parsedMin) ? Math.max(0, parsedMin) : 0,
       notes: notes.trim() || null,
     });
 
-    setName('');
-    setUnit('stuks');
-    setCurrentQty('1');
-    setMinQty('1');
-    setNotes('');
-    setFormOpen(false);
+    resetForm();
     await loadStock();
   };
 
@@ -86,25 +114,20 @@ export default function StockScreen() {
     };
 
     if (Platform.OS === 'web') {
-      if (window.confirm(`Voorraadartikel "${item.name}" verwijderen?`)) {
+      if (window.confirm(`Artikel "${item.name}" verwijderen?`)) {
         performDelete();
       }
     } else {
-      Alert.alert('Verwijderen', `Voorraadartikel "${item.name}" verwijderen?`, [
-        { text: 'Annuleren', style: 'cancel' },
-        { text: 'Verwijderen', style: 'destructive', onPress: performDelete },
-      ]);
+      Alert.alert(
+        'Artikel verwijderen',
+        `Weet je zeker dat je "${item.name}" wilt verwijderen?`,
+        [
+          { text: 'Annuleren', style: 'cancel' },
+          { text: 'Verwijderen', style: 'destructive', onPress: performDelete },
+        ]
+      );
     }
   };
-
-  const filteredStock = stockItems.filter((item) => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      item.name.toLowerCase().includes(q) ||
-      (item.notes && item.notes.toLowerCase().includes(q))
-    );
-  });
 
   return (
     <View style={styles.container}>
@@ -115,7 +138,7 @@ export default function StockScreen() {
             <Ionicons name="search-outline" size={18} color="#64748b" />
             <TextInput
               style={styles.searchInput}
-              placeholder="Zoek voorraadartikel..."
+              placeholder="Zoek artikel of notitie..."
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
@@ -130,168 +153,215 @@ export default function StockScreen() {
             style={styles.addBtn}
             onPress={() => setFormOpen((prev) => !prev)}
           >
-            <Ionicons name={formOpen ? 'close' : 'add'} size={20} color="#ffffff" />
-            <Text style={styles.addBtnText}>{formOpen ? 'Sluiten' : 'Nieuw'}</Text>
+            <Ionicons
+              name={formOpen ? 'close' : 'add'}
+              size={20}
+              color="#ffffff"
+            />
+            <Text style={styles.addBtnText}>
+              {formOpen ? 'Sluiten' : 'Nieuw'}
+            </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Filterknoppen: Alle / Actie nodig (Story 4.2.3) */}
+        {!formOpen && (
+          <View style={styles.filterRow}>
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                filter === 'all' && styles.filterChipActive,
+              ]}
+              onPress={() => setFilter('all')}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  filter === 'all' && styles.filterChipTextActive,
+                ]}
+              >
+                Alle ({items.length})
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                lowStockCount > 0 && styles.filterChipWarning,
+                filter === 'low' && styles.filterChipLowActive,
+              ]}
+              onPress={() => setFilter(filter === 'low' ? 'all' : 'low')}
+            >
+              <Ionicons
+                name={lowStockCount > 0 ? 'warning' : 'checkmark-circle-outline'}
+                size={14}
+                color={
+                  filter === 'low'
+                    ? '#ffffff'
+                    : lowStockCount > 0
+                    ? '#dc2626'
+                    : '#15803d'
+                }
+              />
+              <Text
+                style={[
+                  styles.filterChipText,
+                  lowStockCount > 0 && { color: '#dc2626' },
+                  filter === 'low' && styles.filterChipTextActive,
+                ]}
+              >
+                Actie nodig ({lowStockCount})
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
 
-      {/* Inline formulier nieuw voorraadartikel */}
-      {formOpen && (
-        <View style={styles.formCard}>
-          <Text style={styles.formTitle}>Nieuw voorraadartikel</Text>
+      {/* Scrollbaar formulier voor nieuw artikel (Android fix) */}
+      {formOpen ? (
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={styles.formScrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View style={styles.formCard}>
+            <Text style={styles.formTitle}>Nieuw voorraadartikel</Text>
 
-          <Text style={styles.label}>Naam *</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Bijv. G4/F7 Filterset, Motorolie 5W-30"
-            value={name}
-            onChangeText={setName}
-          />
+            <Text style={styles.label}>Naam *</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Bijv. F7 filterset, Motorolie 5W30"
+              value={name}
+              onChangeText={setName}
+            />
 
-          <Text style={styles.label}>Eenheid</Text>
-          <View style={styles.unitRow}>
-            {UNIT_PRESETS.map((u) => (
-              <TouchableOpacity
-                key={u}
-                onPress={() => setUnit(u)}
-                style={[styles.unitChip, unit === u && styles.unitChipActive]}
-              >
-                <Text style={[styles.unitText, unit === u && styles.unitTextActive]}>
-                  {u}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
+            <Text style={styles.label}>Eenheid</Text>
+            <TextInput
+              style={styles.input}
+              placeholder="Bijv. stuks, liter, fles"
+              value={unit}
+              onChangeText={setUnit}
+            />
 
-          <View style={styles.twoColRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Huidige voorraad *</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={currentQty}
-                onChangeText={setCurrentQty}
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>Minimumvoorraad *</Text>
-              <TextInput
-                style={styles.input}
-                keyboardType="numeric"
-                value={minQty}
-                onChangeText={setMinQty}
-              />
-            </View>
-          </View>
-
-          <Text style={styles.label}>Notities / Artikelnummer (optioneel)</Text>
-          <TextInput
-            style={styles.input}
-            placeholder="Bijv. Leverancier, afmetingen of OEM-code"
-            value={notes}
-            onChangeText={setNotes}
-          />
-
-          <TouchableOpacity style={styles.saveBtn} onPress={handleCreate}>
-            <Text style={styles.saveBtnText}>Artikel opslaan</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {/* Lijst van voorraadartikelen */}
-      <FlatList
-        data={filteredStock}
-        keyExtractor={(item) => String(item.id)}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <View style={styles.emptyBox}>
-            <Ionicons name="cube-outline" size={36} color="#94a3b8" />
-            <Text style={styles.emptyText}>
-              Nog geen voorraadartikelen toegevoegd. Klik rechtsboven op '+ Nieuw'.
-            </Text>
-          </View>
-        }
-        renderItem={({ item }) => {
-          const isOut = item.currentQuantity <= 0;
-          const isLow = item.currentQuantity <= item.minimumQuantity;
-
-          return (
-         <TouchableOpacity
-           style={styles.card}
-           activeOpacity={0.75}
-           onPress={() => router.push(`/stock/${item.id}`)}
-         >
-              <View style={styles.cardHeader}>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    isOut
-                      ? styles.badgeDanger
-                      : isLow
-                      ? styles.badgeWarning
-                      : styles.badgeOk,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.statusText,
-                      isOut
-                        ? styles.textDanger
-                        : isLow
-                        ? styles.textWarning
-                        : styles.textOk,
-                    ]}
-                  >
-                    {isOut
-                      ? 'Op (0)'
-                      : isLow
-                      ? `Bijbestellen (min. ${item.minimumQuantity})`
-                      : `Op voorraad (min. ${item.minimumQuantity})`}
-                  </Text>
-                </View>
-
-                <TouchableOpacity onPress={() => handleDelete(item)}>
-                  <Ionicons name="trash-outline" size={19} color="#ef4444" />
-                </TouchableOpacity>
+            <View style={styles.qtyInputRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Huidige voorraad</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="decimal-pad"
+                  value={currentQty}
+                  onChangeText={setCurrentQty}
+                />
               </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.label}>Minimum voorraad</Text>
+                <TextInput
+                  style={styles.input}
+                  keyboardType="decimal-pad"
+                  value={minQty}
+                  onChangeText={setMinQty}
+                />
+              </View>
+            </View>
 
-              <View style={styles.cardBody}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.itemName}>{item.name}</Text>
-                  {item.notes ? <Text style={styles.notesText}>{item.notes}</Text> : null}
+            <Text style={styles.label}>Notities (optioneel)</Text>
+            <TextInput
+              style={[styles.input, styles.textArea]}
+              placeholder="Merk, typenummer of webshop..."
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+            />
+
+            <TouchableOpacity style={styles.saveBtn} onPress={handleCreate}>
+              <Text style={styles.saveBtnText}>Artikel opslaan</Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      ) : (
+        <FlatList
+          data={filteredItems}
+          keyExtractor={(item) => String(item.id)}
+          contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Ionicons
+                name={filter === 'low' ? 'checkmark-circle-outline' : 'cube-outline'}
+                size={36}
+                color={filter === 'low' ? '#16a34a' : '#94a3b8'}
+              />
+              <Text style={styles.emptyText}>
+                {items.length === 0
+                  ? "Nog geen voorraadartikelen. Klik rechtsboven op '+ Nieuw'."
+                  : filter === 'low'
+                  ? 'Geen tekorten — alle voorraad is op peil!'
+                  : 'Geen artikelen gevonden voor deze zoekopdracht.'}
+              </Text>
+            </View>
+          }
+          renderItem={({ item }) => {
+            const isLow = item.currentQuantity <= item.minimumQuantity;
+            return (
+              <TouchableOpacity
+                style={[styles.card, isLow && styles.cardLow]}
+                activeOpacity={0.75}
+                onPress={() => router.push(`/stock/${item.id}`)}
+              >
+                <View style={styles.cardHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.itemName}>{item.name}</Text>
+                    <Text style={styles.minText}>
+                      Minimum: {item.minimumQuantity} {item.unit}
+                    </Text>
+                  </View>
+
+                  {isLow && (
+                    <View style={styles.lowBadge}>
+                      <Ionicons name="alert-circle" size={12} color="#dc2626" />
+                      <Text style={styles.lowBadgeText}>
+                        {item.currentQuantity === 0 ? 'Op' : 'Bijbestellen'}
+                      </Text>
+                    </View>
+                  )}
                 </View>
 
-                {/* Snelle + en - knoppen (Story 3.1.2) */}
-                <View style={styles.stepper}>
-                  <TouchableOpacity
-                    style={[
-                      styles.stepBtn,
-                      item.currentQuantity <= 0 && styles.stepBtnDisabled,
-                    ]}
-                    disabled={item.currentQuantity <= 0}
-                    onPress={() => handleAdjustQuantity(item, -1)}
-                  >
-                    <Ionicons name="remove" size={18} color="#0f172a" />
-                  </TouchableOpacity>
-
-                  <View style={styles.qtyBox}>
-                    <Text style={styles.qtyValue}>{item.currentQuantity}</Text>
-                    <Text style={styles.qtyUnit}>{item.unit}</Text>
+                <View style={styles.cardFooter}>
+                  <View style={styles.stepperRow}>
+                    <TouchableOpacity
+                      style={styles.stepBtn}
+                      onPress={() => handleAdjustQuantity(item, -1)}
+                    >
+                      <Ionicons name="remove" size={18} color="#0f172a" />
+                    </TouchableOpacity>
+                    <Text
+                      style={[
+                        styles.qtyText,
+                        isLow && { color: '#dc2626' },
+                      ]}
+                    >
+                      {item.currentQuantity} {item.unit}
+                    </Text>
+                    <TouchableOpacity
+                      style={styles.stepBtn}
+                      onPress={() => handleAdjustQuantity(item, 1)}
+                    >
+                      <Ionicons name="add" size={18} color="#0f172a" />
+                    </TouchableOpacity>
                   </View>
 
                   <TouchableOpacity
-                    style={styles.stepBtn}
-                    onPress={() => handleAdjustQuantity(item, 1)}
+                    onPress={() => handleDelete(item)}
+                    style={styles.deleteBtn}
                   >
-                    <Ionicons name="add" size={18} color="#0f172a" />
+                    <Ionicons name="trash-outline" size={18} color="#ef4444" />
                   </TouchableOpacity>
                 </View>
-              </View>
-            </TouchableOpacity>
-          );
-        }}
-      />
+              </TouchableOpacity>
+            );
+          }}
+        />
+      )}
     </View>
   );
 }
@@ -303,6 +373,7 @@ const styles = StyleSheet.create({
     padding: 12,
     borderBottomWidth: 1,
     borderBottomColor: '#e2e8f0',
+    gap: 10,
   },
   searchRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   searchBox: {
@@ -326,10 +397,26 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   addBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 14 },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  filterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: '#f1f5f9',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  filterChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
+  filterChipWarning: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
+  filterChipLowActive: { backgroundColor: '#dc2626', borderColor: '#dc2626' },
+  filterChipText: { fontSize: 13, fontWeight: '600', color: '#334155' },
+  filterChipTextActive: { color: '#ffffff' },
+  formScrollContent: { padding: 12, paddingBottom: 120 },
   formCard: {
     backgroundColor: '#ffffff',
-    margin: 12,
-    marginBottom: 0,
     padding: 14,
     borderRadius: 12,
     borderWidth: 1,
@@ -345,25 +432,16 @@ const styles = StyleSheet.create({
     padding: 10,
     fontSize: 15,
     color: '#0f172a',
+    backgroundColor: '#ffffff',
   },
-  unitRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  unitChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-  },
-  unitChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  unitText: { fontSize: 13, color: '#334155' },
-  unitTextActive: { color: '#ffffff', fontWeight: '600' },
-  twoColRow: { flexDirection: 'row', gap: 10 },
+  qtyInputRow: { flexDirection: 'row', gap: 10 },
+  textArea: { minHeight: 72, textAlignVertical: 'top' },
   saveBtn: {
     backgroundColor: '#2563eb',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
-    marginTop: 6,
+    marginTop: 8,
   },
   saveBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 15 },
   listContent: { padding: 12, gap: 10, paddingBottom: 32 },
@@ -387,49 +465,47 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
     gap: 10,
   },
+  cardLow: {
+    borderColor: '#fca5a5',
+    backgroundColor: '#fffafa',
+  },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  badgeOk: { backgroundColor: '#f0fdf4' },
-  badgeWarning: { backgroundColor: '#fffbeb' },
-  badgeDanger: { backgroundColor: '#fef2f2' },
-  statusText: { fontSize: 12, fontWeight: '700' },
-  textOk: { color: '#15803d' },
-  textWarning: { color: '#d97706' },
-  textDanger: { color: '#dc2626' },
-  cardBody: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    alignItems: 'flex-start',
+    gap: 8,
   },
   itemName: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  notesText: { fontSize: 13, color: '#64748b', marginTop: 2 },
-  stepper: {
+  minText: { fontSize: 12, color: '#64748b', marginTop: 2 },
+  lowBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    borderRadius: 10,
+    gap: 3,
+    backgroundColor: '#fef2f2',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    padding: 4,
-    gap: 6,
+    borderColor: '#fecaca',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
+  lowBadgeText: { fontSize: 11, fontWeight: '700', color: '#dc2626' },
+  cardFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#f1f5f9',
+  },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stepBtn: {
     width: 32,
     height: 32,
     borderRadius: 8,
-    backgroundColor: '#ffffff',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
+    backgroundColor: '#f1f5f9',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepBtnDisabled: { opacity: 0.4 },
-  qtyBox: { alignItems: 'center', minWidth: 46 },
-  qtyValue: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  qtyUnit: { fontSize: 11, color: '#64748b' },
+  qtyText: { fontSize: 15, fontWeight: '700', color: '#0f172a', minWidth: 64, textAlign: 'center' },
+  deleteBtn: { padding: 6 },
 });
