@@ -6,8 +6,7 @@ import {
   Text,
   TouchableOpacity,
   View,
-  Alert,
-  Platform
+  Platform,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -16,18 +15,16 @@ import {
   getRequirementsForTask,
   TaskRequirementWithStock,
 } from '../../src/db/taskStockRepository';
-
-import {
-  syncLocalNotifications,
-} from '../../src/services/notifications';
+import { syncLocalNotifications } from '../../src/services/notifications';
+import { theme } from '../../src/theme/theme';
+import { Card, StatusBadge, type StatusVariant } from '../../src/components/ui';
 
 type FilterMode = 'all' | 'overdue' | 'upcoming';
 
 interface TaskStatusInfo {
   diffDays: number;
   label: string;
-  color: string;
-  bg: string;
+  variant: StatusVariant;
   bucket: 'overdue' | 'upcoming' | 'planned';
 }
 
@@ -41,8 +38,7 @@ function getTaskStatusInfo(task: TaskWithItem): TaskStatusInfo {
     return {
       diffDays,
       label: `${Math.abs(diffDays)}d te laat`,
-      color: '#dc2626',
-      bg: '#fef2f2',
+      variant: 'danger',
       bucket: 'overdue',
     };
   }
@@ -50,8 +46,7 @@ function getTaskStatusInfo(task: TaskWithItem): TaskStatusInfo {
     return {
       diffDays,
       label: 'Vandaag',
-      color: '#d97706',
-      bg: '#fffbeb',
+      variant: 'warning',
       bucket: 'upcoming',
     };
   }
@@ -59,16 +54,14 @@ function getTaskStatusInfo(task: TaskWithItem): TaskStatusInfo {
     return {
       diffDays,
       label: `Over ${diffDays}d`,
-      color: '#d97706',
-      bg: '#fffbeb',
+      variant: 'warning',
       bucket: 'upcoming',
     };
   }
   return {
     diffDays,
     label: `Over ${diffDays}d`,
-    color: '#15803d',
-    bg: '#f0fdf4',
+    variant: 'ok',
     bucket: 'planned',
   };
 }
@@ -88,7 +81,6 @@ export default function DashboardScreen() {
     const reqPairs = await Promise.all(
       data.map(async (t) => [t.id, await getRequirementsForTask(t.id)] as const)
     );
-    setRequirementsMap(Object.fromEntries(reqPairs));
     const reqMap = Object.fromEntries(reqPairs);
     setRequirementsMap(reqMap);
     syncLocalNotifications(data, reqMap).catch(() => {});
@@ -141,8 +133,7 @@ export default function DashboardScreen() {
     return { overdue, upcoming, planned };
   }, [enriched]);
 
-  // Pre-onderhoud voorraadcheck voor taken die te laat of binnenkort zijn (Story 4.2.1)
-// Gecombineerde voorraadcheck over alle aankomende & vervallen taken (Story 4.2.2)
+  // Gecombineerde voorraadcheck over alle aankomende & vervallen taken (Story 4.2.1 & 4.2.2)
   const combinedShortages = useMemo(() => {
     const totals = new Map<
       number,
@@ -211,7 +202,9 @@ export default function DashboardScreen() {
           activeOpacity={0.75}
           onPress={() => setFilter(filter === 'overdue' ? 'all' : 'overdue')}
         >
-          <Text style={[styles.summaryValue, { color: '#dc2626' }]}>{counts.overdue}</Text>
+          <Text style={[styles.summaryValue, { color: theme.colors.statusDanger }]}>
+            {counts.overdue}
+          </Text>
           <Text style={styles.summaryLabel}>Te laat</Text>
         </TouchableOpacity>
 
@@ -224,7 +217,9 @@ export default function DashboardScreen() {
           activeOpacity={0.75}
           onPress={() => setFilter(filter === 'upcoming' ? 'all' : 'upcoming')}
         >
-          <Text style={[styles.summaryValue, { color: '#d97706' }]}>{counts.upcoming}</Text>
+          <Text style={[styles.summaryValue, { color: theme.colors.statusWarning }]}>
+            {counts.upcoming}
+          </Text>
           <Text style={styles.summaryLabel}>Binnenkort</Text>
         </TouchableOpacity>
 
@@ -237,12 +232,13 @@ export default function DashboardScreen() {
           activeOpacity={0.75}
           onPress={() => setFilter('all')}
         >
-          <Text style={[styles.summaryValue, { color: '#15803d' }]}>{counts.planned}</Text>
+          <Text style={[styles.summaryValue, { color: theme.colors.statusOk }]}>
+            {counts.planned}
+          </Text>
           <Text style={styles.summaryLabel}>Gepland</Text>
         </TouchableOpacity>
       </View>
 
-      {/* Pre-onderhoud voorraadcheck waarschuwingskaart (Story 4.2.1) */}
       {/* Gecombineerde pre-onderhoud voorraadcheck waarschuwingskaart (Story 4.2.1 & 4.2.2) */}
       {combinedShortages.length > 0 && (
         <View style={styles.warningCard}>
@@ -251,13 +247,13 @@ export default function DashboardScreen() {
             activeOpacity={0.75}
             onPress={() => router.push('/(tabs)/stock')}
           >
-            <Ionicons name="warning" size={20} color="#dc2626" />
+            <Ionicons name="warning" size={20} color={theme.colors.statusDanger} />
             <Text style={styles.warningTitle}>
               {combinedShortages.length === 1
                 ? '1 materiaal komt tekort voor aankomend onderhoud'
                 : `${combinedShortages.length} materialen komen tekort voor aankomend onderhoud`}
             </Text>
-            <Ionicons name="chevron-forward" size={18} color="#991b1b" />
+            <Ionicons name="chevron-forward" size={18} color={theme.colors.statusDanger} />
           </TouchableOpacity>
           <View style={styles.warningList}>
             {combinedShortages.map((item) => (
@@ -287,7 +283,11 @@ export default function DashboardScreen() {
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
           <View style={styles.emptyBox}>
-            <Ionicons name="checkmark-circle-outline" size={38} color="#94a3b8" />
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={38}
+              color={theme.colors.textMuted}
+            />
             <Text style={styles.emptyText}>
               {tasks.length === 0
                 ? "Nog geen onderhoudstaken gepland. Voeg een taak toe onder 'Items'."
@@ -297,48 +297,48 @@ export default function DashboardScreen() {
         }
         renderItem={({ item: { task, status, shortages } }) => (
           <TouchableOpacity
-            style={styles.card}
             activeOpacity={0.75}
             onPress={() => router.push(`/item/${task.itemId}`)}
           >
-            <View style={styles.cardTopRow}>
-              <View style={styles.catBadge}>
-                <Text style={styles.catBadgeText}>{task.itemCategory}</Text>
-              </View>
-              <View style={styles.badgeGroup}>
-                {shortages.length > 0 && (
-                  <View style={styles.shortageBadge}>
-                    <Ionicons name="alert-circle" size={12} color="#dc2626" />
-                    <Text style={styles.shortageBadgeText}>Tekort</Text>
-                  </View>
-                )}
-                <View style={[styles.statusBadge, { backgroundColor: status.bg }]}>
-                  <Text style={[styles.statusText, { color: status.color }]}>
-                    {status.label}
-                  </Text>
+            <Card style={styles.card}>
+              <View style={styles.cardTopRow}>
+                <StatusBadge label={task.itemCategory} variant="primary" />
+                <View style={styles.badgeGroup}>
+                  {shortages.length > 0 && (
+                    <StatusBadge label="Tekort" variant="danger" />
+                  )}
+                  <StatusBadge label={status.label} variant={status.variant} />
                 </View>
               </View>
-            </View>
 
-            <Text style={styles.taskTitle}>{task.title}</Text>
-            <Text style={styles.itemName}>
-              {task.itemName}
-              {task.itemLocation ? ` • ${task.itemLocation}` : ''}
-            </Text>
+              <Text style={styles.taskTitle}>{task.title}</Text>
+              <Text style={styles.itemName}>
+                {task.itemName}
+                {task.itemLocation ? ` • ${task.itemLocation}` : ''}
+              </Text>
 
-            <View style={styles.cardFooter}>
-              <Ionicons name="calendar-outline" size={14} color="#64748b" />
-              <Text style={styles.metaText}>{task.nextDueDate}</Text>
-              <Text style={styles.metaDot}>•</Text>
-              <Ionicons name="repeat-outline" size={14} color="#64748b" />
-              <Text style={styles.metaText}>Elke {task.intervalDays}d</Text>
-              <Ionicons
-                name="chevron-forward"
-                size={16}
-                color="#94a3b8"
-                style={{ marginLeft: 'auto' }}
-              />
-            </View>
+              <View style={styles.cardFooter}>
+                <Ionicons
+                  name="calendar-outline"
+                  size={14}
+                  color={theme.colors.textMuted}
+                />
+                <Text style={styles.metaText}>{task.nextDueDate}</Text>
+                <Text style={styles.metaDot}>•</Text>
+                <Ionicons
+                  name="repeat-outline"
+                  size={14}
+                  color={theme.colors.textMuted}
+                />
+                <Text style={styles.metaText}>Elke {task.intervalDays}d</Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={theme.colors.textMuted}
+                  style={{ marginLeft: 'auto' }}
+                />
+              </View>
+            </Card>
           </TouchableOpacity>
         )}
       />
@@ -347,73 +347,95 @@ export default function DashboardScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+  container: { flex: 1, backgroundColor: theme.colors.background },
   summaryRow: {
     flexDirection: 'row',
     gap: 10,
-    paddingHorizontal: 12,
-    paddingTop: 12,
-    paddingBottom: 12,
+    paddingHorizontal: theme.spacing.md,
+    paddingTop: theme.spacing.md,
+    paddingBottom: theme.spacing.md,
   },
   summaryCard: {
     flex: 1,
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    paddingVertical: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
+    paddingVertical: theme.spacing.md,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: theme.colors.border,
   },
-  summaryOverdue: { borderTopWidth: 3, borderTopColor: '#dc2626' },
-  summaryUpcoming: { borderTopWidth: 3, borderTopColor: '#d97706' },
-  summaryPlanned: { borderTopWidth: 3, borderTopColor: '#16a34a' },
-  summaryActiveOverdue: { backgroundColor: '#fef2f2', borderColor: '#dc2626' },
-  summaryActiveUpcoming: { backgroundColor: '#fffbeb', borderColor: '#d97706' },
-  summaryActivePlanned: { backgroundColor: '#f0fdf4', borderColor: '#16a34a' },
+  summaryOverdue: { borderTopWidth: 3, borderTopColor: theme.colors.statusDanger },
+  summaryUpcoming: { borderTopWidth: 3, borderTopColor: theme.colors.statusWarning },
+  summaryPlanned: { borderTopWidth: 3, borderTopColor: theme.colors.statusOk },
+  summaryActiveOverdue: {
+    backgroundColor: theme.colors.statusDangerBg,
+    borderColor: theme.colors.statusDanger,
+  },
+  summaryActiveUpcoming: {
+    backgroundColor: theme.colors.statusWarningBg,
+    borderColor: theme.colors.statusWarning,
+  },
+  summaryActivePlanned: {
+    backgroundColor: theme.colors.statusOkBg,
+    borderColor: theme.colors.statusOk,
+  },
   summaryValue: { fontSize: 22, fontWeight: '700' },
-  summaryLabel: { fontSize: 12, color: '#64748b', marginTop: 2, fontWeight: '500' },
+  summaryLabel: {
+    fontSize: 12,
+    color: theme.colors.textMuted,
+    marginTop: 2,
+    fontWeight: '500',
+  },
   warningCard: {
-    backgroundColor: '#fef2f2',
+    backgroundColor: theme.colors.statusDangerBg,
     borderWidth: 1,
-    borderColor: '#fca5a5',
-    borderRadius: 12,
-    marginHorizontal: 12,
-    marginBottom: 12,
-    padding: 12,
+    borderColor: theme.colors.statusDanger,
+    borderRadius: theme.radius.md,
+    marginHorizontal: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    padding: theme.spacing.md,
     gap: 6,
   },
   warningHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   warningTitle: {
     flex: 1,
     fontSize: 14,
     fontWeight: '700',
-    color: '#991b1b',
+    color: theme.colors.statusDanger,
   },
   warningList: { gap: 3, paddingLeft: 2 },
-  warningItemText: { fontSize: 12.5, color: '#7f1d1d', lineHeight: 18 },
-  listContent: { padding: 12, paddingTop: 2, gap: 10, paddingBottom: 32 },
+  warningItemText: {
+    fontSize: 12.5,
+    color: theme.colors.text,
+    lineHeight: 18,
+  },
+  listContent: {
+    padding: theme.spacing.md,
+    paddingTop: 2,
+    gap: 10,
+    paddingBottom: theme.spacing.xxl,
+  },
   emptyBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
     padding: 28,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: theme.colors.border,
     borderStyle: 'dashed',
-    gap: 8,
-    marginTop: 8,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
   },
-  emptyText: { color: '#64748b', textAlign: 'center', fontSize: 14 },
+  emptyText: {
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    fontSize: 14,
+  },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
     gap: 5,
   },
   cardTopRow: {
@@ -422,57 +444,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   badgeGroup: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  catBadge: {
-    backgroundColor: '#eff6ff',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+  taskTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.text,
+    marginTop: 2,
   },
-  catBadgeText: { color: '#1d4ed8', fontSize: 11, fontWeight: '600' },
-  shortageBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#fef2f2',
-    borderWidth: 1,
-    borderColor: '#fecaca',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
+  itemName: {
+    ...theme.typography.caption,
+    color: theme.colors.textMuted,
   },
-  shortageBadgeText: { fontSize: 11, fontWeight: '700', color: '#dc2626' },
-  statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  statusText: { fontSize: 12, fontWeight: '700' },
-  taskTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a', marginTop: 2 },
-  itemName: { fontSize: 13, color: '#475569' },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     marginTop: 6,
-    paddingTop: 8,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: theme.colors.surfaceMuted,
   },
-  metaText: { fontSize: 12, color: '#64748b' },
-  metaDot: { color: '#cbd5e1', marginHorizontal: 2 },
-
-  testNotifBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginHorizontal: 12,
-    marginBottom: 10,
-    paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#eff6ff',
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
-  },
-  testNotifText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#2563eb',
-  },
+  metaText: { fontSize: 12, color: theme.colors.textMuted },
+  metaDot: { color: theme.colors.border, marginHorizontal: 2 },
 });

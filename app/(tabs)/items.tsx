@@ -18,6 +18,13 @@ import {
   getAllItems,
 } from '../../src/db/itemRepository';
 import { Item } from '../../src/types/models';
+import { theme } from '../../src/theme/theme';
+import {
+  Card,
+  FilterChip,
+  PrimaryButton,
+  StatusBadge,
+} from '../../src/components/ui';
 
 const CATEGORIES = ['Woning', 'Tuin', 'Voertuig', 'Overig'] as const;
 
@@ -145,16 +152,25 @@ export default function ItemsScreen() {
       <View style={styles.topBar}>
         <View style={styles.searchRow}>
           <View style={styles.searchBox}>
-            <Ionicons name="search-outline" size={18} color="#64748b" />
+            <Ionicons
+              name="search-outline"
+              size={18}
+              color={theme.colors.textMuted}
+            />
             <TextInput
               style={styles.searchInput}
               placeholder="Zoek item, locatie of notitie..."
+              placeholderTextColor={theme.colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={18} color="#94a3b8" />
+                <Ionicons
+                  name="close-circle"
+                  size={18}
+                  color={theme.colors.textMuted}
+                />
               </TouchableOpacity>
             )}
           </View>
@@ -166,7 +182,7 @@ export default function ItemsScreen() {
             <Ionicons
               name={formOpen ? 'close' : 'add'}
               size={20}
-              color="#ffffff"
+              color={theme.colors.textInverse}
             />
             <Text style={styles.addBtnText}>
               {formOpen ? 'Sluiten' : 'Nieuw'}
@@ -183,23 +199,12 @@ export default function ItemsScreen() {
               contentContainerStyle={styles.filterScroll}
             >
               {['Alle', ...CATEGORIES].map((cat) => (
-                <TouchableOpacity
+                <FilterChip
                   key={cat}
+                  label={cat}
+                  active={selectedCategory === cat}
                   onPress={() => setSelectedCategory(cat)}
-                  style={[
-                    styles.filterChip,
-                    selectedCategory === cat && styles.filterChipActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.filterChipText,
-                      selectedCategory === cat && styles.filterChipTextActive,
-                    ]}
-                  >
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
+                />
               ))}
             </ScrollView>
 
@@ -221,7 +226,11 @@ export default function ItemsScreen() {
                     <Ionicons
                       name="location-outline"
                       size={12}
-                      color={selectedLocation === loc ? '#ffffff' : '#475569'}
+                      color={
+                        selectedLocation === loc
+                          ? theme.colors.textInverse
+                          : theme.colors.textMuted
+                      }
                     />
                     <Text
                       style={[
@@ -246,13 +255,14 @@ export default function ItemsScreen() {
           contentContainerStyle={styles.formScrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.formCard}>
+          <Card style={styles.formCard}>
             <Text style={styles.formTitle}>Nieuw item toevoegen</Text>
 
             <Text style={styles.label}>Naam *</Text>
             <TextInput
               style={styles.input}
               placeholder="Bijv. Ventilatiesysteem D, Grasmaaier"
+              placeholderTextColor={theme.colors.textMuted}
               value={name}
               onChangeText={setName}
             />
@@ -260,23 +270,12 @@ export default function ItemsScreen() {
             <Text style={styles.label}>Categorie</Text>
             <View style={styles.catRow}>
               {CATEGORIES.map((cat) => (
-                <TouchableOpacity
+                <FilterChip
                   key={cat}
+                  label={cat}
+                  active={category === cat}
                   onPress={() => setCategory(cat)}
-                  style={[
-                    styles.catChip,
-                    category === cat && styles.catChipActive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.catText,
-                      category === cat && styles.catTextActive,
-                    ]}
-                  >
-                    {cat}
-                  </Text>
-                </TouchableOpacity>
+                />
               ))}
             </View>
 
@@ -284,6 +283,7 @@ export default function ItemsScreen() {
             <TextInput
               style={styles.input}
               placeholder="Bijv. Zolder, Tuinhuis, Garage"
+              placeholderTextColor={theme.colors.textMuted}
               value={location}
               onChangeText={setLocation}
             />
@@ -292,15 +292,18 @@ export default function ItemsScreen() {
             <TextInput
               style={[styles.input, styles.textArea]}
               placeholder="Merk, model, serienummer of bijzonderheden..."
+              placeholderTextColor={theme.colors.textMuted}
               value={notes}
               onChangeText={setNotes}
               multiline
             />
 
-            <TouchableOpacity style={styles.saveBtn} onPress={handleCreateItem}>
-              <Text style={styles.saveBtnText}>Item opslaan</Text>
-            </TouchableOpacity>
-          </View>
+            <PrimaryButton
+              title="Item opslaan"
+              onPress={handleCreateItem}
+              style={{ marginTop: theme.spacing.sm }}
+            />
+          </Card>
         </ScrollView>
       ) : (
         <FlatList
@@ -310,7 +313,11 @@ export default function ItemsScreen() {
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Ionicons name="folder-open-outline" size={36} color="#94a3b8" />
+              <Ionicons
+                name="folder-open-outline"
+                size={36}
+                color={theme.colors.textMuted}
+              />
               <Text style={styles.emptyText}>
                 {items.length === 0
                   ? "Nog geen items toegevoegd. Klik rechtsboven op '+ Nieuw'."
@@ -320,45 +327,56 @@ export default function ItemsScreen() {
           }
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={styles.card}
               activeOpacity={0.75}
               onPress={() => router.push(`/item/${item.id}`)}
             >
-              <View style={styles.cardHeader}>
-                <View style={styles.catBadge}>
-                  <Text style={styles.catBadgeText}>{item.category}</Text>
+              <Card style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <StatusBadge label={item.category} variant="primary" />
+
+                  <View style={styles.cardActions}>
+                    <TouchableOpacity
+                      onPress={() => handleDuplicateItem(item)}
+                      style={styles.actionIconBtn}
+                    >
+                      <Ionicons
+                        name="copy-outline"
+                        size={18}
+                        color={theme.colors.primary}
+                      />
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => handleDeleteItem(item)}
+                      style={styles.actionIconBtn}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={18}
+                        color={theme.colors.statusDanger}
+                      />
+                    </TouchableOpacity>
+                  </View>
                 </View>
 
-                <View style={styles.cardActions}>
-                  <TouchableOpacity
-                    onPress={() => handleDuplicateItem(item)}
-                    style={styles.actionIconBtn}
-                  >
-                    <Ionicons name="copy-outline" size={18} color="#2563eb" />
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={() => handleDeleteItem(item)}
-                    style={styles.actionIconBtn}
-                  >
-                    <Ionicons name="trash-outline" size={18} color="#ef4444" />
-                  </TouchableOpacity>
-                </View>
-              </View>
+                <Text style={styles.itemName}>{item.name}</Text>
 
-              <Text style={styles.itemName}>{item.name}</Text>
+                {item.location ? (
+                  <View style={styles.metaRow}>
+                    <Ionicons
+                      name="location-outline"
+                      size={14}
+                      color={theme.colors.textMuted}
+                    />
+                    <Text style={styles.metaText}>{item.location}</Text>
+                  </View>
+                ) : null}
 
-              {item.location ? (
-                <View style={styles.metaRow}>
-                  <Ionicons name="location-outline" size={14} color="#64748b" />
-                  <Text style={styles.metaText}>{item.location}</Text>
-                </View>
-              ) : null}
-
-              {item.notes ? (
-                <Text style={styles.notesText} numberOfLines={2}>
-                  {item.notes}
-                </Text>
-              ) : null}
+                {item.notes ? (
+                  <Text style={styles.notesText} numberOfLines={2}>
+                    {item.notes}
+                  </Text>
+                ) : null}
+              </Card>
             </TouchableOpacity>
           )}
         />
@@ -368,12 +386,12 @@ export default function ItemsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+  container: { flex: 1, backgroundColor: theme.colors.background },
   topBar: {
-    backgroundColor: '#ffffff',
-    padding: 12,
+    backgroundColor: theme.colors.surface,
+    padding: theme.spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: theme.colors.border,
     gap: 10,
   },
   searchRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
@@ -381,111 +399,96 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    borderRadius: 8,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 8,
+    paddingVertical: theme.spacing.sm,
+    gap: theme.spacing.sm,
   },
-  searchInput: { flex: 1, fontSize: 14, color: '#0f172a' },
+  searchInput: { flex: 1, fontSize: 14, color: theme.colors.text },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#2563eb',
-    paddingHorizontal: 12,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 9,
-    borderRadius: 8,
-    gap: 4,
+    borderRadius: theme.radius.sm,
+    gap: theme.spacing.xs,
   },
-  addBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 14 },
-  filtersContainer: { gap: 8 },
+  addBtnText: {
+    color: theme.colors.textInverse,
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  filtersContainer: { gap: theme.spacing.sm },
   filterScroll: { gap: 6 },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: '#f1f5f9',
-  },
-  filterChipActive: { backgroundColor: '#2563eb' },
-  filterChipText: { fontSize: 13, fontWeight: '600', color: '#334155' },
-  filterChipTextActive: { color: '#ffffff' },
   locChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: theme.spacing.xs,
     paddingHorizontal: 10,
     paddingVertical: 5,
-    borderRadius: 999,
+    borderRadius: theme.radius.pill,
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
   },
-  locChipActive: { backgroundColor: '#0f172a', borderColor: '#0f172a' },
-  locChipText: { fontSize: 12, color: '#475569', fontWeight: '500' },
-  locChipTextActive: { color: '#ffffff' },
+  locChipActive: {
+    backgroundColor: theme.colors.text,
+    borderColor: theme.colors.text,
+  },
+  locChipText: {
+    fontSize: 12,
+    color: theme.colors.textMuted,
+    fontWeight: '500',
+  },
+  locChipTextActive: { color: theme.colors.textInverse },
   formScrollContent: {
-    padding: 12,
+    padding: theme.spacing.md,
     paddingBottom: 120,
   },
   formCard: {
-    backgroundColor: '#ffffff',
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    gap: 8,
+    gap: theme.spacing.sm,
   },
-  formTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  label: { fontSize: 13, fontWeight: '600', color: '#334155', marginTop: 2 },
+  formTitle: {
+    ...theme.typography.subtitle,
+    color: theme.colors.text,
+  },
+  label: {
+    ...theme.typography.caption,
+    fontWeight: '600',
+    color: theme.colors.text,
+    marginTop: 2,
+  },
   input: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
     padding: 10,
     fontSize: 15,
-    color: '#0f172a',
-    backgroundColor: '#ffffff',
+    color: theme.colors.text,
+    backgroundColor: theme.colors.surface,
   },
   textArea: { minHeight: 72, textAlignVertical: 'top' },
   catRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  catChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    backgroundColor: '#ffffff',
-  },
-  catChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  catText: { fontSize: 13, color: '#334155' },
-  catTextActive: { color: '#ffffff', fontWeight: '600' },
-  saveBtn: {
-    backgroundColor: '#2563eb',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  saveBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 15 },
-  listContent: { padding: 12, gap: 10, paddingBottom: 32 },
+  listContent: { padding: theme.spacing.md, gap: 10, paddingBottom: 32 },
   emptyBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
     padding: 28,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: theme.colors.border,
     borderStyle: 'dashed',
-    gap: 8,
-    marginTop: 8,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
   },
-  emptyText: { color: '#64748b', textAlign: 'center', fontSize: 14 },
+  emptyText: {
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    fontSize: 14,
+  },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
     gap: 6,
   },
   cardHeader: {
@@ -493,17 +496,20 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  catBadge: {
-    backgroundColor: '#eff6ff',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  catBadgeText: { color: '#1d4ed8', fontSize: 11, fontWeight: '600' },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  actionIconBtn: { padding: 4 },
-  itemName: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  metaText: { fontSize: 13, color: '#64748b' },
-  notesText: { fontSize: 13, color: '#475569' },
+  actionIconBtn: { padding: theme.spacing.xs },
+  itemName: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: theme.colors.text,
+  },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
+  metaText: {
+    ...theme.typography.caption,
+    color: theme.colors.textMuted,
+  },
+  notesText: {
+    ...theme.typography.caption,
+    color: theme.colors.textMuted,
+  },
 });

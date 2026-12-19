@@ -19,6 +19,13 @@ import {
   updateStockQuantity,
 } from '../../src/db/stockRepository';
 import { StockItem } from '../../src/types/models';
+import { theme } from '../../src/theme/theme';
+import {
+  Card,
+  FilterChip,
+  PrimaryButton,
+  StatusBadge,
+} from '../../src/components/ui';
 
 type StockFilter = 'all' | 'low';
 
@@ -135,16 +142,25 @@ export default function StockScreen() {
       <View style={styles.topBar}>
         <View style={styles.searchRow}>
           <View style={styles.searchBox}>
-            <Ionicons name="search-outline" size={18} color="#64748b" />
+            <Ionicons
+              name="search-outline"
+              size={18}
+              color={theme.colors.textMuted}
+            />
             <TextInput
               style={styles.searchInput}
               placeholder="Zoek artikel of notitie..."
+              placeholderTextColor={theme.colors.textMuted}
               value={searchQuery}
               onChangeText={setSearchQuery}
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={18} color="#94a3b8" />
+                <Ionicons
+                  name="close-circle"
+                  size={18}
+                  color={theme.colors.textMuted}
+                />
               </TouchableOpacity>
             )}
           </View>
@@ -156,7 +172,7 @@ export default function StockScreen() {
             <Ionicons
               name={formOpen ? 'close' : 'add'}
               size={20}
-              color="#ffffff"
+              color={theme.colors.textInverse}
             />
             <Text style={styles.addBtnText}>
               {formOpen ? 'Sluiten' : 'Nieuw'}
@@ -167,28 +183,17 @@ export default function StockScreen() {
         {/* Filterknoppen: Alle / Actie nodig (Story 4.2.3) */}
         {!formOpen && (
           <View style={styles.filterRow}>
-            <TouchableOpacity
-              style={[
-                styles.filterChip,
-                filter === 'all' && styles.filterChipActive,
-              ]}
+            <FilterChip
+              label={`Alle (${items.length})`}
+              active={filter === 'all'}
               onPress={() => setFilter('all')}
-            >
-              <Text
-                style={[
-                  styles.filterChipText,
-                  filter === 'all' && styles.filterChipTextActive,
-                ]}
-              >
-                Alle ({items.length})
-              </Text>
-            </TouchableOpacity>
+            />
 
             <TouchableOpacity
               style={[
-                styles.filterChip,
-                lowStockCount > 0 && styles.filterChipWarning,
-                filter === 'low' && styles.filterChipLowActive,
+                styles.lowFilterChip,
+                lowStockCount > 0 && styles.lowFilterChipWarning,
+                filter === 'low' && styles.lowFilterChipActive,
               ]}
               onPress={() => setFilter(filter === 'low' ? 'all' : 'low')}
             >
@@ -197,17 +202,17 @@ export default function StockScreen() {
                 size={14}
                 color={
                   filter === 'low'
-                    ? '#ffffff'
+                    ? theme.colors.textInverse
                     : lowStockCount > 0
-                    ? '#dc2626'
-                    : '#15803d'
+                    ? theme.colors.statusDanger
+                    : theme.colors.statusOk
                 }
               />
               <Text
                 style={[
-                  styles.filterChipText,
-                  lowStockCount > 0 && { color: '#dc2626' },
-                  filter === 'low' && styles.filterChipTextActive,
+                  styles.lowFilterChipText,
+                  lowStockCount > 0 && { color: theme.colors.statusDanger },
+                  filter === 'low' && { color: theme.colors.textInverse },
                 ]}
               >
                 Actie nodig ({lowStockCount})
@@ -224,13 +229,14 @@ export default function StockScreen() {
           contentContainerStyle={styles.formScrollContent}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.formCard}>
+          <Card style={styles.formCard}>
             <Text style={styles.formTitle}>Nieuw voorraadartikel</Text>
 
             <Text style={styles.label}>Naam *</Text>
             <TextInput
               style={styles.input}
               placeholder="Bijv. F7 filterset, Motorolie 5W30"
+              placeholderTextColor={theme.colors.textMuted}
               value={name}
               onChangeText={setName}
             />
@@ -239,6 +245,7 @@ export default function StockScreen() {
             <TextInput
               style={styles.input}
               placeholder="Bijv. stuks, liter, fles"
+              placeholderTextColor={theme.colors.textMuted}
               value={unit}
               onChangeText={setUnit}
             />
@@ -268,15 +275,18 @@ export default function StockScreen() {
             <TextInput
               style={[styles.input, styles.textArea]}
               placeholder="Merk, typenummer of webshop..."
+              placeholderTextColor={theme.colors.textMuted}
               value={notes}
               onChangeText={setNotes}
               multiline
             />
 
-            <TouchableOpacity style={styles.saveBtn} onPress={handleCreate}>
-              <Text style={styles.saveBtnText}>Artikel opslaan</Text>
-            </TouchableOpacity>
-          </View>
+            <PrimaryButton
+              title="Artikel opslaan"
+              onPress={handleCreate}
+              style={{ marginTop: theme.spacing.sm }}
+            />
+          </Card>
         </ScrollView>
       ) : (
         <FlatList
@@ -289,7 +299,11 @@ export default function StockScreen() {
               <Ionicons
                 name={filter === 'low' ? 'checkmark-circle-outline' : 'cube-outline'}
                 size={36}
-                color={filter === 'low' ? '#16a34a' : '#94a3b8'}
+                color={
+                  filter === 'low'
+                    ? theme.colors.statusOk
+                    : theme.colors.textMuted
+                }
               />
               <Text style={styles.emptyText}>
                 {items.length === 0
@@ -304,59 +318,70 @@ export default function StockScreen() {
             const isLow = item.currentQuantity <= item.minimumQuantity;
             return (
               <TouchableOpacity
-                style={[styles.card, isLow && styles.cardLow]}
                 activeOpacity={0.75}
                 onPress={() => router.push(`/stock/${item.id}`)}
               >
-                <View style={styles.cardHeader}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.itemName}>{item.name}</Text>
-                    <Text style={styles.minText}>
-                      Minimum: {item.minimumQuantity} {item.unit}
-                    </Text>
-                  </View>
-
-                  {isLow && (
-                    <View style={styles.lowBadge}>
-                      <Ionicons name="alert-circle" size={12} color="#dc2626" />
-                      <Text style={styles.lowBadgeText}>
-                        {item.currentQuantity === 0 ? 'Op' : 'Bijbestellen'}
+                <Card style={[styles.card, isLow && styles.cardLow]}>
+                  <View style={styles.cardHeader}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.itemName}>{item.name}</Text>
+                      <Text style={styles.minText}>
+                        Minimum: {item.minimumQuantity} {item.unit}
                       </Text>
                     </View>
-                  )}
-                </View>
 
-                <View style={styles.cardFooter}>
-                  <View style={styles.stepperRow}>
-                    <TouchableOpacity
-                      style={styles.stepBtn}
-                      onPress={() => handleAdjustQuantity(item, -1)}
-                    >
-                      <Ionicons name="remove" size={18} color="#0f172a" />
-                    </TouchableOpacity>
-                    <Text
-                      style={[
-                        styles.qtyText,
-                        isLow && { color: '#dc2626' },
-                      ]}
-                    >
-                      {item.currentQuantity} {item.unit}
-                    </Text>
-                    <TouchableOpacity
-                      style={styles.stepBtn}
-                      onPress={() => handleAdjustQuantity(item, 1)}
-                    >
-                      <Ionicons name="add" size={18} color="#0f172a" />
-                    </TouchableOpacity>
+                    {isLow && (
+                      <StatusBadge
+                        label={item.currentQuantity === 0 ? 'Op' : 'Bijbestellen'}
+                        variant="danger"
+                      />
+                    )}
                   </View>
 
-                  <TouchableOpacity
-                    onPress={() => handleDelete(item)}
-                    style={styles.deleteBtn}
-                  >
-                    <Ionicons name="trash-outline" size={18} color="#ef4444" />
-                  </TouchableOpacity>
-                </View>
+                  <View style={styles.cardFooter}>
+                    <View style={styles.stepperRow}>
+                      <TouchableOpacity
+                        style={styles.stepBtn}
+                        onPress={() => handleAdjustQuantity(item, -1)}
+                      >
+                        <Ionicons
+                          name="remove"
+                          size={18}
+                          color={theme.colors.text}
+                        />
+                      </TouchableOpacity>
+                      <Text
+                        style={[
+                          styles.qtyText,
+                          isLow && { color: theme.colors.statusDanger },
+                        ]}
+                      >
+                        {item.currentQuantity} {item.unit}
+                      </Text>
+                      <TouchableOpacity
+                        style={styles.stepBtn}
+                        onPress={() => handleAdjustQuantity(item, 1)}
+                      >
+                        <Ionicons
+                          name="add"
+                          size={18}
+                          color={theme.colors.text}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    <TouchableOpacity
+                      onPress={() => handleDelete(item)}
+                      style={styles.deleteBtn}
+                    >
+                      <Ionicons
+                        name="trash-outline"
+                        size={18}
+                        color={theme.colors.statusDanger}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </Card>
               </TouchableOpacity>
             );
           }}
@@ -367,12 +392,12 @@ export default function StockScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f8fafc' },
+  container: { flex: 1, backgroundColor: theme.colors.background },
   topBar: {
-    backgroundColor: '#ffffff',
-    padding: 12,
+    backgroundColor: theme.colors.surface,
+    padding: theme.spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: theme.colors.border,
     gap: 10,
   },
   searchRow: { flexDirection: 'row', gap: 10, alignItems: 'center' },
@@ -380,132 +405,132 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f1f5f9',
-    borderRadius: 8,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderRadius: theme.radius.sm,
     paddingHorizontal: 10,
-    paddingVertical: 8,
-    gap: 8,
+    paddingVertical: theme.spacing.sm,
+    gap: theme.spacing.sm,
   },
-  searchInput: { flex: 1, fontSize: 14, color: '#0f172a' },
+  searchInput: { flex: 1, fontSize: 14, color: theme.colors.text },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#2563eb',
-    paddingHorizontal: 12,
+    backgroundColor: theme.colors.primary,
+    paddingHorizontal: theme.spacing.md,
     paddingVertical: 9,
-    borderRadius: 8,
-    gap: 4,
+    borderRadius: theme.radius.sm,
+    gap: theme.spacing.xs,
   },
-  addBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 14 },
-  filterRow: { flexDirection: 'row', gap: 8 },
-  filterChip: {
+  addBtnText: {
+    color: theme.colors.textInverse,
+    fontWeight: '600',
+    fontSize: 14,
+  },
+  filterRow: { flexDirection: 'row', gap: theme.spacing.sm },
+  lowFilterChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    backgroundColor: '#f1f5f9',
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.pill,
+    backgroundColor: theme.colors.surface,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: theme.colors.border,
   },
-  filterChipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  filterChipWarning: { backgroundColor: '#fef2f2', borderColor: '#fecaca' },
-  filterChipLowActive: { backgroundColor: '#dc2626', borderColor: '#dc2626' },
-  filterChipText: { fontSize: 13, fontWeight: '600', color: '#334155' },
-  filterChipTextActive: { color: '#ffffff' },
-  formScrollContent: { padding: 12, paddingBottom: 120 },
+  lowFilterChipWarning: {
+    backgroundColor: theme.colors.statusDangerBg,
+    borderColor: theme.colors.statusDanger,
+  },
+  lowFilterChipActive: {
+    backgroundColor: theme.colors.statusDanger,
+    borderColor: theme.colors.statusDanger,
+  },
+  lowFilterChipText: {
+    ...theme.typography.caption,
+    fontWeight: '600',
+    color: theme.colors.textMuted,
+  },
+  formScrollContent: { padding: theme.spacing.md, paddingBottom: 120 },
   formCard: {
-    backgroundColor: '#ffffff',
-    padding: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    gap: 8,
+    gap: theme.spacing.sm,
   },
-  formTitle: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  label: { fontSize: 13, fontWeight: '600', color: '#334155', marginTop: 2 },
+  formTitle: {
+    ...theme.typography.subtitle,
+    color: theme.colors.text,
+  },
+  label: {
+    ...theme.typography.caption,
+    fontWeight: '600',
+    color: theme.colors.text,
+    marginTop: 2,
+  },
   input: {
     borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.sm,
     padding: 10,
     fontSize: 15,
-    color: '#0f172a',
-    backgroundColor: '#ffffff',
+    color: theme.colors.text,
+    backgroundColor: theme.colors.surface,
   },
   qtyInputRow: { flexDirection: 'row', gap: 10 },
   textArea: { minHeight: 72, textAlignVertical: 'top' },
-  saveBtn: {
-    backgroundColor: '#2563eb',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  saveBtnText: { color: '#ffffff', fontWeight: '600', fontSize: 15 },
-  listContent: { padding: 12, gap: 10, paddingBottom: 32 },
+  listContent: { padding: theme.spacing.md, gap: 10, paddingBottom: 32 },
   emptyBox: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.radius.md,
     padding: 28,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: theme.colors.border,
     borderStyle: 'dashed',
-    gap: 8,
-    marginTop: 8,
+    gap: theme.spacing.sm,
+    marginTop: theme.spacing.sm,
   },
-  emptyText: { color: '#64748b', textAlign: 'center', fontSize: 14 },
+  emptyText: {
+    color: theme.colors.textMuted,
+    textAlign: 'center',
+    fontSize: 14,
+  },
   card: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
     gap: 10,
   },
   cardLow: {
-    borderColor: '#fca5a5',
-    backgroundColor: '#fffafa',
+    borderColor: theme.colors.statusDanger,
+    backgroundColor: theme.colors.statusDangerBg,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: theme.spacing.sm,
   },
-  itemName: { fontSize: 16, fontWeight: '700', color: '#0f172a' },
-  minText: { fontSize: 12, color: '#64748b', marginTop: 2 },
-  lowBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: '#fef2f2',
-    borderWidth: 1,
-    borderColor: '#fecaca',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  lowBadgeText: { fontSize: 11, fontWeight: '700', color: '#dc2626' },
+  itemName: { fontSize: 16, fontWeight: '700', color: theme.colors.text },
+  minText: { fontSize: 12, color: theme.colors.textMuted, marginTop: 2 },
   cardFooter: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: 8,
+    paddingTop: theme.spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: '#f1f5f9',
+    borderTopColor: theme.colors.surfaceMuted,
   },
   stepperRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stepBtn: {
     width: 32,
     height: 32,
-    borderRadius: 8,
-    backgroundColor: '#f1f5f9',
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  qtyText: { fontSize: 15, fontWeight: '700', color: '#0f172a', minWidth: 64, textAlign: 'center' },
+  qtyText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: theme.colors.text,
+    minWidth: 64,
+    textAlign: 'center',
+  },
   deleteBtn: { padding: 6 },
 });
