@@ -331,51 +331,59 @@ export default function ItemsScreen() {
               onPress={() => router.push(`/item/${item.id}`)}
             >
               <Card style={styles.card}>
-                <View style={styles.cardHeader}>
-                  <StatusBadge label={item.category} variant="primary" />
+                <View style={styles.cardRow}>
+                  {/* Linkerkolom: badge, naam en eventuele notitie */}
+                  <View style={styles.cardLeft}>
+                    <StatusBadge label={item.category} variant="primary" />
+                    <Text style={styles.itemName} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    {item.notes ? (
+                      <Text style={styles.notesText} numberOfLines={1}>
+                        {item.notes}
+                      </Text>
+                    ) : null}
+                  </View>
 
-                  <View style={styles.cardActions}>
-                    <TouchableOpacity
-                      onPress={() => handleDuplicateItem(item)}
-                      style={styles.actionIconBtn}
-                    >
-                      <Ionicons
-                        name="copy-outline"
-                        size={18}
-                        color={theme.colors.primary}
-                      />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => handleDeleteItem(item)}
-                      style={styles.actionIconBtn}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={18}
-                        color={theme.colors.statusDanger}
-                      />
-                    </TouchableOpacity>
+                  {/* Rechterkolom: kopieer/verwijder-knoppen + locatie eronder */}
+                  <View style={styles.cardRight}>
+                    <View style={styles.cardActions}>
+                      <TouchableOpacity
+                        onPress={() => handleDuplicateItem(item)}
+                        style={styles.actionIconBtn}
+                      >
+                        <Ionicons
+                          name="copy-outline"
+                          size={18}
+                          color={theme.colors.primary}
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => handleDeleteItem(item)}
+                        style={styles.actionIconBtn}
+                      >
+                        <Ionicons
+                          name="trash-outline"
+                          size={18}
+                          color={theme.colors.statusDanger}
+                        />
+                      </TouchableOpacity>
+                    </View>
+
+                    {item.location ? (
+                      <View style={styles.metaRow}>
+                        <Ionicons
+                          name="location-outline"
+                          size={13}
+                          color={theme.colors.textMuted}
+                        />
+                        <Text style={styles.metaText} numberOfLines={1}>
+                          {item.location}
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
-
-                <Text style={styles.itemName}>{item.name}</Text>
-
-                {item.location ? (
-                  <View style={styles.metaRow}>
-                    <Ionicons
-                      name="location-outline"
-                      size={14}
-                      color={theme.colors.textMuted}
-                    />
-                    <Text style={styles.metaText}>{item.location}</Text>
-                  </View>
-                ) : null}
-
-                {item.notes ? (
-                  <Text style={styles.notesText} numberOfLines={2}>
-                    {item.notes}
-                  </Text>
-                ) : null}
               </Card>
             </TouchableOpacity>
           )}
@@ -489,27 +497,38 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   card: {
-    gap: 6,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
   },
-  cardHeader: {
+  cardRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: theme.spacing.sm,
   },
-  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  actionIconBtn: { padding: theme.spacing.xs },
+  cardLeft: {
+    flex: 1,
+    gap: 4,
+  },
+  cardRight: {
+    alignItems: 'flex-end',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  cardActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  actionIconBtn: { padding: 4 },
   itemName: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: theme.colors.text,
   },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   metaText: {
-    ...theme.typography.caption,
+    fontSize: 12,
     color: theme.colors.textMuted,
   },
   notesText: {
-    ...theme.typography.caption,
+    fontSize: 12,
     color: theme.colors.textMuted,
   },
 });
