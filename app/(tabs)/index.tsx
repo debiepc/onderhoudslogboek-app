@@ -1,10 +1,13 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState, useEffect } from 'react';
+import * as Notifications from 'expo-notifications';
 import {
   FlatList,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
+  Alert,
+  Platform
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +16,11 @@ import {
   getRequirementsForTask,
   TaskRequirementWithStock,
 } from '../../src/db/taskStockRepository';
+
+import {
+  sendTestNotification,
+  syncLocalNotifications,
+} from '../../src/services/notifications';
 
 type FilterMode = 'all' | 'overdue' | 'upcoming';
 
@@ -82,6 +90,9 @@ export default function DashboardScreen() {
       data.map(async (t) => [t.id, await getRequirementsForTask(t.id)] as const)
     );
     setRequirementsMap(Object.fromEntries(reqPairs));
+    const reqMap = Object.fromEntries(reqPairs);
+    setRequirementsMap(reqMap);
+    syncLocalNotifications(data, reqMap).catch(() => {});
   }, []);
 
   useFocusEffect(
@@ -89,6 +100,21 @@ export default function DashboardScreen() {
       loadDashboard();
     }, [loadDashboard])
   );
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    const subscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => {
+        const itemId = response.notification.request.content.data?.itemId;
+        if (itemId) {
+          router.push(`/item/${itemId}`);
+        }
+      }
+    );
+
+    return () => subscription.remove();
+  }, [router]);
 
   const enriched = useMemo(
     () =>
@@ -253,6 +279,25 @@ export default function DashboardScreen() {
             ))}
           </View>
         </View>
+      )}
+
+      {/* Testmelding knop (alleen op Android/iOS) */}
+      {Platform.OS !== 'web' && (
+        <TouchableOpacity
+          style={styles.testNotifBtn}
+          onPress={async () => {
+            const ok = await sendTestNotification();
+            if (!ok) {
+              Alert.alert(
+                'Geen toestemming',
+                'Geef de app toestemming voor meldingen in de Android-instellingen.'
+              );
+            }
+          }}
+        >
+          <Ionicons name="notifications-outline" size={16} color="#2563eb" />
+          <Text style={styles.testNotifText}>Testmelding sturen (2s)</Text>
+        </TouchableOpacity>
       )}
 
       {/* Chronologische takenlijst */}
@@ -431,4 +476,23 @@ const styles = StyleSheet.create({
   },
   metaText: { fontSize: 12, color: '#64748b' },
   metaDot: { color: '#cbd5e1', marginHorizontal: 2 },
+
+  testNotifBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    marginHorizontal: 12,
+    marginBottom: 10,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+  },
+  testNotifText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#2563eb',
+  },
 });
